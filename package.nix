@@ -69,7 +69,7 @@ stdenv.mkDerivation {
 
   meta = {
     description = "Secure Enclave-backed SSH and Git signing helper for macOS";
-    homepage = "https://github.com/ryoppippi/nix-secure-enclave-key";
+    homepage = "https://github.com/x-ryoppippi/nix-secure-enclave-key";
     license = lib.licenses.mit;
     mainProgram = "nix-secure-enclave-key";
     maintainers = [ lib.maintainers.ryoppippi ];
