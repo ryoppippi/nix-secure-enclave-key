@@ -10,7 +10,7 @@ public struct KeyPaths: Sendable {
   public let publicFile: String
 
   public init(_ keyFile: String) {
-    let expanded = NSString(string: keyFile).expandingTildeInPath
+    let expanded = Home.expand(keyFile)
     self.keyFile = URL(fileURLWithPath: expanded).absoluteURL.path
     self.publicFile = self.keyFile + ".pub"
   }
@@ -126,5 +126,20 @@ public enum IdentityManager {
       throw SecureEnclaveKeyError(detail.isEmpty ? message : "\(message): \(detail)")
     }
     return identity
+  }
+}
+
+public enum Home {
+  /// Honors `HOME` like git does; Foundation's tilde expansion ignores it, so a redirected
+  /// home would send key and SSH files to the real one while Git config follows `HOME`.
+  public static var directory: String {
+    ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
+  }
+
+  public static func expand(_ path: String) -> String {
+    if path == "~" {
+      return directory
+    }
+    return path.hasPrefix("~/") ? directory + path.dropFirst() : path
   }
 }
