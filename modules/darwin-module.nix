@@ -32,6 +32,7 @@ let
   signing-identity = lib.findFirst (identity: identity.name == signing-identity-name) null identities;
   has-github-auto-add = lib.any (identity: identity.github.autoAdd) identities;
   signing-key-file = if signing-identity == null then "" else signing-identity.resolvedKeyFile;
+  git = lib.getExe pkgs.git;
   run-as-primary-user =
     command: "/usr/bin/sudo --user=${lib.escapeShellArg primaryUser} --set-home ${command}";
   ensure-commands = lib.concatMapStringsSep "\n" (
@@ -75,13 +76,13 @@ let
     ${ensure-commands}
 
     ${lib.optionalString (signing-identity != null) ''
-      ${run-as-primary-user "/usr/bin/git"} config --global gpg.format ssh
-      ${run-as-primary-user "/usr/bin/git"} config --global user.signingkey ${lib.escapeShellArg signing-key-file}
-      ${run-as-primary-user "/usr/bin/git"} config --global gpg.ssh.program ${lib.escapeShellArg "${package}/bin/nix-secure-enclave-key-git-sign"}
-      ${run-as-primary-user "/usr/bin/git"} config --global commit.gpgsign ${
+      ${run-as-primary-user git} config --global gpg.format ssh
+      ${run-as-primary-user git} config --global user.signingkey ${lib.escapeShellArg signing-key-file}
+      ${run-as-primary-user git} config --global gpg.ssh.program ${lib.escapeShellArg "${package}/bin/nix-secure-enclave-key-git-sign"}
+      ${run-as-primary-user git} config --global commit.gpgsign ${
         if cfg.signByDefault then "true" else "false"
       }
-      ${run-as-primary-user "/usr/bin/git"} config --global tag.gpgsign ${
+      ${run-as-primary-user git} config --global tag.gpgsign ${
         if cfg.signByDefault then "true" else "false"
       }
     ''}

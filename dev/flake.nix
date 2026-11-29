@@ -156,6 +156,9 @@
               darwin-config.system.activationScripts.postActivation.text;
             assert pkgs.lib.hasInfix "user.signingkey /Users/nobody/.ssh/id_git_signing"
               darwin-config.system.activationScripts.postActivation.text;
+            assert pkgs.lib.hasInfix "-git-${pkgs.git.version}/bin/git config --global gpg.format ssh"
+              darwin-config.system.activationScripts.postActivation.text;
+            assert !pkgs.lib.hasInfix "/usr/bin/git" darwin-config.system.activationScripts.postActivation.text;
             pkgs.runCommand "nix-secure-enclave-key-darwin-module-config" { } "touch $out";
 
           checks.legacy-config-rejected =
