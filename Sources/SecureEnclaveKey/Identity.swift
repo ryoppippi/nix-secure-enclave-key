@@ -39,18 +39,21 @@ public struct KeyPaths: Sendable {
       atPath: (keyFile as NSString).deletingLastPathComponent,
       withIntermediateDirectories: true
     )
+    var written: [String] = []
     do {
-      try write(SecurityKeyStub.encode(publicKey), to: keyFile, permissions: 0o600)
-      try write(publicKey.line + "\n", to: publicFile, permissions: 0o644)
+      try write(SecurityKeyStub.encode(publicKey), to: keyFile, permissions: 0o600, written: &written)
+      try write(publicKey.line + "\n", to: publicFile, permissions: 0o644, written: &written)
     } catch {
-      try? manager.removeItem(atPath: keyFile)
-      try? manager.removeItem(atPath: publicFile)
+      for path in written {
+        try? manager.removeItem(atPath: path)
+      }
       throw error
     }
   }
 
-  private func write(_ contents: String, to path: String, permissions: Int) throws {
+  private func write(_ contents: String, to path: String, permissions: Int, written: inout [String]) throws {
     try Data(contents.utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
+    written.append(path)
     try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: path)
   }
 }
