@@ -36,7 +36,13 @@ public struct KeyPaths: Sendable {
   public func requireHolds(_ publicKey: SecurityKeyPublicKey, label: String) throws {
     let readers: [(String, (String) throws -> Data?)] = [
       (keyFile, SecurityKeyStub.publicKeyBlob),
-      (publicFile, { try OpenSSHPublicKeyLine(parsing: $0).blob }),
+      (
+        publicFile,
+        { contents in
+          let line = try OpenSSHPublicKeyLine(parsing: contents)
+          return line.algorithm == SecurityKeyPublicKey.algorithm ? try line.blob : nil
+        }
+      ),
     ]
     for (path, read) in readers {
       guard try read(String(contentsOfFile: path, encoding: .utf8)) == publicKey.blob else {

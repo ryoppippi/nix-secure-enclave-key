@@ -136,7 +136,7 @@ public struct Config: Decodable, Sendable, Equatable {
       let written = [file, file + ".pub"].map { $0.lowercased() }
       if let output = SSHConfig.outputs.first(where: { output in
         let output = URL(fileURLWithPath: output).standardizedFileURL.path.lowercased()
-        return written.contains { output == $0 || output.hasPrefix($0 + "/") }
+        return written.contains { output == $0 || output.hasPrefix($0 + "/") || $0.hasPrefix(output + "/") }
       }) {
         throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile must not overwrite \(output)")
       }

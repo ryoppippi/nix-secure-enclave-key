@@ -233,6 +233,9 @@ func configRejectsInvalidInput(json: String, message: String) throws {
     try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/secure-enclave-key"}}}"#)
   }
   #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/config/work"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) {
     try parse(
       #"{"identities": {"a": {"keyFile": "/k/a", "label": "b-nix-secure-enclave-key"}, "b": {"keyFile": "/k/b"}}}"#)
   }
@@ -263,4 +266,7 @@ func configRejectsInvalidInput(json: String, message: String) throws {
   #expect(throws: SecureEnclaveKeyError.self) { try paths.requireHolds(publicKey, label: "a") }
   try SecurityKeyStub.encode(publicKey).write(toFile: paths.publicFile, atomically: true, encoding: .utf8)
   #expect(throws: (any Error).self) { try paths.requireHolds(publicKey, label: "a") }
+  try "ssh-ed25519 \(publicKey.blob.base64EncodedString())\n".write(
+    toFile: paths.publicFile, atomically: true, encoding: .utf8)
+  #expect(throws: SecureEnclaveKeyError.self) { try paths.requireHolds(publicKey, label: "a") }
 }
