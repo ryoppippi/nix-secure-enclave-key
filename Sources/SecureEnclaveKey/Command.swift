@@ -46,13 +46,16 @@ public enum Command {
     }
 
     // Drain stderr concurrently so a chatty command cannot block on a full pipe.
+    // A dedicated thread, not a GCD queue: callers block here, and a width-limited
+    // global queue may never run the reader when every worker is a blocked caller.
     let errorBox = DataBox()
-    let reader = DispatchGroup()
-    DispatchQueue.global().async(group: reader) {
+    let finished = DispatchSemaphore(value: 0)
+    Thread {
       errorBox.data = stderr.fileHandleForReading.readDataToEndOfFile()
-    }
+      finished.signal()
+    }.start()
     let output = stdout.fileHandleForReading.readDataToEndOfFile()
-    reader.wait()
+    finished.wait()
     process.waitUntilExit()
 
     return CommandResult(
