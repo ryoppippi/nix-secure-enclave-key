@@ -52,7 +52,7 @@ public struct KeyPaths: Sendable {
   }
 
   private func write(_ contents: String, to path: String, permissions: Int, written: inout [String]) throws {
-    try Data(contents.utf8).write(to: URL(fileURLWithPath: path), options: .atomic)
+    try Data(contents.utf8).write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
     written.append(path)
     try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: path)
   }
