@@ -39,8 +39,8 @@ public struct KeyPaths: Sendable {
       atPath: (keyFile as NSString).deletingLastPathComponent,
       withIntermediateDirectories: true
     )
-    try write(SecurityKeyStub.encode(publicKey), to: keyFile, permissions: 0o600)
     do {
+      try write(SecurityKeyStub.encode(publicKey), to: keyFile, permissions: 0o600)
       try write(publicKey.line + "\n", to: publicFile, permissions: 0o644)
     } catch {
       try? manager.removeItem(atPath: keyFile)
