@@ -100,7 +100,8 @@ secure-enclave-key apply
 `apply` is idempotent. It creates each missing identity and SSH stub, writes
 every identity to `~/.ssh/config.d/secure-enclave-key`, adds
 `Include config.d/secure-enclave-key` to the top of `~/.ssh/config`, sets the
-global Git signing configuration, and registers keys with GitHub where
+global Git signing configuration when `signingIdentity` is set (omit it to use
+the keys for SSH only), and registers keys with GitHub where
 `github.autoAdd` is set. When `~/.ssh/config` is a symlink, for example one
 managed by Home Manager, it leaves the file alone and prints the Include line to
 add. Unknown keys are rejected rather than ignored. `label` above keeps the

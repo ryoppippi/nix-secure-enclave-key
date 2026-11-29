@@ -45,6 +45,13 @@ def check-apply [root: string, package: string] {
     mkdir ($home | path join ".ssh")
     "Host example\n  User me\n" | save ($home | path join ".ssh/config")
     cp $"($root)/tests/fixtures-public-key.pub" $home
+    # Link the binaries as a profile would: apply refuses to point Git at a store path.
+    let bin = $home | path join "bin"
+    mkdir $bin
+    for name in ["secure-enclave-key" "secure-enclave-key-git-sign"] {
+        ^ln -s ($package | path dirname | path join $name) ($bin | path join $name)
+    }
+    let sek = $bin | path join "secure-enclave-key"
     let config = $home | path join "config.json"
     {
         "$schema": "https://raw.githubusercontent.com/x-ryoppippi/secure-enclave-key/main/config-schema.json"
@@ -64,15 +71,22 @@ def check-apply [root: string, package: string] {
         GIT_CONFIG_GLOBAL: ($home | path join ".gitconfig")
     }
 
+    if ($package | str starts-with "/nix/store/") {
+        let refused = with-env $isolated { run-package $root $package ["apply" "--dry-run" "--config" $config] }
+        require (
+            $refused.exit_code != 0 and ($refused.stderr | str contains "garbage collection")
+        ) "apply accepted a signer in the Nix store"
+    }
+
     with-env $isolated {
-        let dry = output $root $package ["apply" "--dry-run" "--config" $config]
+        let dry = output $root $sek ["apply" "--dry-run" "--config" $config]
         require ($dry | str contains "Would add 'Include config.d/secure-enclave-key'") "apply --dry-run did not plan the SSH Include"
         require ($dry | str contains "--type signing --title 'work-") "apply --dry-run did not print the GitHub registration"
         require (not ($home | path join ".ssh/config.d" | path exists)) "apply --dry-run wrote the SSH snippet"
 
         # A real apply must never reach GitHub, even when an inherited token would allow it.
         open $config | reject identities.work.github | to json | save --force $config
-        output $root $package ["apply" "--config" $config] | ignore
+        output $root $sek ["apply" "--config" $config] | ignore
         let ssh_config = open --raw ($home | path join ".ssh/config")
         require ($ssh_config | str starts-with "Include config.d/secure-enclave-key\n") "apply did not put the SSH Include first"
         require ($ssh_config | str contains "Host example") "apply dropped the existing SSH config"
@@ -82,7 +96,7 @@ def check-apply [root: string, package: string] {
         require ((^git config --global --get commit.gpgsign | str trim) == "false") "apply ignored signByDefault"
         require ((^git config --global --get gpg.ssh.program | str trim | path basename) == "secure-enclave-key-git-sign") "apply did not point Git at the signer"
 
-        let again = output $root $package ["apply" "--config" $config]
+        let again = output $root $sek ["apply" "--config" $config]
         require (not ($again | str contains "Added")) "a second apply changed the SSH config again"
         require (not ($again | str contains "Set git config")) "a second apply changed the Git config again"
     }
@@ -94,15 +108,15 @@ def check-apply [root: string, package: string] {
                 github: {autoAdd: true}
             }
         }
-        signingIdentity: "fresh"
     } | to json | save --force $config
     with-env $isolated {
-        let fresh = output $root $package ["apply" "--dry-run" "--config" $config]
+        let fresh = output $root $sek ["apply" "--dry-run" "--config" $config]
         require ($fresh | str contains "once it is created") "apply --dry-run failed on an identity that does not exist yet"
+        require (not ($fresh | str contains "git config")) "apply planned Git changes without a signingIdentity"
     }
 
     $"{\"identities\": {\"a\": {\"keyFile\": \"k\"}}, \"signingIdentity\": \"a\", \"signbydefault\": true}" | save --force $config
-    let invalid = run-package $root $package ["apply" "--dry-run" "--config" $config]
+    let invalid = run-package $root $sek ["apply" "--dry-run" "--config" $config]
     require (
         $invalid.exit_code != 0 and ($invalid.stderr | str contains "unknown key 'signbydefault'")
     ) "apply accepted a misspelt key"

@@ -203,3 +203,8 @@ func configRejectsInvalidInput(json: String, message: String) throws {
   #expect(snippet.contains("  IdentityFile ~/.ssh/id_a\n"))
   #expect(snippet.contains("  IdentityFile \"~/My Keys/id_b\"\n"))
 }
+
+@Test func configWithoutSigningIdentityLeavesGitAlone() throws {
+  let config = try Config.parse(Data(#"{"identities": {"ssh": {"keyFile": "~/.ssh/id_ssh"}}}"#.utf8))
+  #expect(config.signing == nil)
+}

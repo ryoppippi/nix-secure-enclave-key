@@ -52,13 +52,13 @@ public struct Config: Decodable, Sendable, Equatable {
   }
 
   public var identities: [String: Identity]
-  public var signingIdentity: String
+  public var signingIdentity: String?
   public var signByDefault = true
 
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     identities = try container.decode([String: Identity].self, forKey: .identities)
-    signingIdentity = try container.decode(String.self, forKey: .signingIdentity)
+    signingIdentity = try container.decodeIfPresent(String.self, forKey: .signingIdentity)
     signByDefault = try container.decodeIfPresent(Bool.self, forKey: .signByDefault) ?? true
   }
 
@@ -72,8 +72,9 @@ public struct Config: Decodable, Sendable, Equatable {
     identities.keys.sorted().map { NamedIdentity(name: $0, identity: identities[$0]!) }
   }
 
-  public var signing: NamedIdentity {
-    NamedIdentity(name: signingIdentity, identity: identities[signingIdentity]!)
+  /// The identity Git signs with, or nil when Git signing is not configured.
+  public var signing: NamedIdentity? {
+    signingIdentity.map { NamedIdentity(name: $0, identity: identities[$0]!) }
   }
 
   public static func defaultPath(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
@@ -109,9 +110,8 @@ public struct Config: Decodable, Sendable, Equatable {
     guard !config.identities.isEmpty else {
       throw SecureEnclaveKeyError("\(source): identities must contain at least one identity")
     }
-    guard config.identities[config.signingIdentity] != nil else {
-      throw SecureEnclaveKeyError(
-        "\(source): signingIdentity '\(config.signingIdentity)' must name one of the configured identities")
+    if let name = config.signingIdentity, config.identities[name] == nil {
+      throw SecureEnclaveKeyError("\(source): signingIdentity '\(name)' must name one of the configured identities")
     }
     return config
   }

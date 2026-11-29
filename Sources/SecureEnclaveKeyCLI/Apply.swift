@@ -16,6 +16,13 @@ struct Apply: ParsableCommand {
 
   func run() throws {
     let config = try Config.load(path: config)
+    let signer = Self.siblingExecutable("secure-enclave-key-git-sign")
+    let signing = config.signing
+    if signing != nil, signer.hasPrefix("/nix/store/") {
+      throw SecureEnclaveKeyError(
+        "apply would point Git at \(signer), which Nix garbage collection removes; install the package "
+          + "(for example `nix profile install github:x-ryoppippi/secure-enclave-key`) and run apply from there")
+    }
     let identities = config.namedIdentities
 
     for named in identities where named.identity.autoEnsure {
@@ -29,7 +36,9 @@ struct Apply: ParsableCommand {
     }
 
     try applySSH(identityFiles: identities.map(\.paths.keyFile))
-    try applyGit(config)
+    if let signing {
+      try applyGit(signingKey: signing.paths.keyFile, signByDefault: config.signByDefault, signer: signer)
+    }
 
     for named in identities where named.identity.github.autoAdd {
       let github = named.identity.github
@@ -95,13 +104,13 @@ struct Apply: ParsableCommand {
     try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: path)
   }
 
-  private func applyGit(_ config: Config) throws {
+  private func applyGit(signingKey: String, signByDefault: Bool, signer: String) throws {
     let git = Command.find("git") ?? "/usr/bin/git"
-    let sign = config.signByDefault ? "true" : "false"
+    let sign = signByDefault ? "true" : "false"
     let settings = [
       ("gpg.format", "ssh"),
-      ("user.signingkey", config.signing.paths.keyFile),
-      ("gpg.ssh.program", Self.siblingExecutable("secure-enclave-key-git-sign")),
+      ("user.signingkey", signingKey),
+      ("gpg.ssh.program", signer),
       ("commit.gpgsign", sign),
       ("tag.gpgsign", sign),
     ]

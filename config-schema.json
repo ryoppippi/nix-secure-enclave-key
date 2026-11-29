@@ -5,7 +5,7 @@
   "description": "Configuration read by `secure-enclave-key apply`.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["identities", "signingIdentity"],
+  "required": ["identities"],
   "properties": {
     "$schema": {
       "type": "string",
@@ -19,12 +19,12 @@
     },
     "signingIdentity": {
       "type": "string",
-      "description": "Name of the identity in `identities` to use for Git signing."
+      "description": "Name of the identity in `identities` to use for Git signing. Omit it to leave Git configuration untouched."
     },
     "signByDefault": {
       "type": "boolean",
       "default": true,
-      "description": "Whether Git commits and tags are SSH-signed by default."
+      "description": "Whether Git commits and tags are SSH-signed by default. Applies only with `signingIdentity`."
     }
   },
   "$defs": {
