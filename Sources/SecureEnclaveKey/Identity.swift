@@ -44,6 +44,7 @@ public struct KeyPaths: Sendable {
       try write(publicKey.line + "\n", to: publicFile, permissions: 0o644)
     } catch {
       try? manager.removeItem(atPath: keyFile)
+      try? manager.removeItem(atPath: publicFile)
       throw error
     }
   }
