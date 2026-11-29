@@ -41,3 +41,13 @@ e2e-secure-enclave:
 # Push the package built from this flake's lock to the binary cache.
 cache-push:
     nix build .#default --no-link --print-out-paths | nix run --inputs-from . nixpkgs#cachix -- push ryoppippi
+
+# Build arm64 macOS binaries into a release archive under dist/.
+dist tag:
+    swift build -c release --arch arm64
+    mkdir -p dist
+    tar -czf "dist/secure-enclave-key-{{tag}}-macos-arm64.tar.gz" -C "$(swift build -c release --arch arm64 --show-bin-path)" secure-enclave-key secure-enclave-key-git-sign
+
+# Print the Homebrew formula for the release archive built by `dist`.
+homebrew-formula tag:
+    @sed -e "s/@VERSION@/{{trim_start_match(tag, 'v')}}/g" -e "s/@SHA256@/$(shasum -a 256 'dist/secure-enclave-key-{{tag}}-macos-arm64.tar.gz' | cut -d ' ' -f 1)/g" packaging/homebrew/secure-enclave-key.rb

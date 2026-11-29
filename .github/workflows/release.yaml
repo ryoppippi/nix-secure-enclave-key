@@ -52,3 +52,60 @@ jobs:
         run: nix run nixpkgs#bun -- x changelogithub
         env:
           GITHUB_TOKEN: ${{ github.token }}
+
+  homebrew:
+    needs: [tagpr, release]
+    if: needs.tagpr.outputs.tag != ''
+    runs-on: blacksmith-12vcpu-macos-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.tagpr.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tagpr.outputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
+      - name: Build and attach the arm64 archive
+        # On a rerun, reuse the published archive: a rebuild would not match the
+        # checksum of an asset that a formula may already point at.
+        run: |
+          archive="secure-enclave-key-$TAG-macos-arm64.tar.gz"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$archive"; then
+            gh release download "$TAG" --pattern "$archive" --dir dist
+          else
+            just dist "$TAG"
+            gh release upload "$TAG" "dist/$archive"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: app-token
+        # GITHUB_TOKEN cannot write to another repository.
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: x-ryoppippi
+          repositories: homebrew-tap
+          permission-contents: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: x-ryoppippi/homebrew-tap
+          token: ${{ steps.app-token.outputs.token }}
+          path: homebrew-tap
+      - name: Update the Homebrew formula
+        run: |
+          mkdir -p homebrew-tap/Formula
+          just homebrew-formula "$TAG" > homebrew-tap/Formula/secure-enclave-key.rb
+          git -C homebrew-tap add Formula/secure-enclave-key.rb
+          if git -C homebrew-tap diff --cached --quiet; then
+            echo "The tap already has this formula."
+            exit 0
+          fi
+          git -C homebrew-tap -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "secure-enclave-key $TAG"
+          git -C homebrew-tap push
