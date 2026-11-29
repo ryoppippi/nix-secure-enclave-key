@@ -12,8 +12,8 @@ private key or an exported identity.
 The CLI is also installed as `sek`, a short alias for typing it by hand.
 
 > [!NOTE]
-> This project was called `nix-secure-enclave-key` until v0.4.0. The
-> `programs.nix-secure-enclave-key` options still work with a deprecation
+> This project was called `secure-enclave-key` until v0.4.0. The
+> `programs.secure-enclave-key` options still work with a deprecation
 > warning, and default CryptoTokenKit labels keep the old name, so existing
 > identities are found without changes.
 
@@ -68,8 +68,8 @@ The CLI is a standalone macOS binary that depends only on the system, so it
 also works without Nix:
 
 ```text
-brew install x-ryoppippi/tap/nix-secure-enclave-key
-nix-secure-enclave-key setup
+brew install x-ryoppippi/tap/secure-enclave-key
+secure-enclave-key setup
 ```
 
 Without the Nix modules, configure SSH and Git yourself:
@@ -84,7 +84,7 @@ Host *
 ```text
 git config --global gpg.format ssh
 git config --global user.signingkey ~/.ssh/id_enclave_key
-git config --global gpg.ssh.program "$(brew --prefix)/bin/nix-secure-enclave-key-git-sign"
+git config --global gpg.ssh.program "$(brew --prefix)/bin/secure-enclave-key-git-sign"
 git config --global commit.gpgsign true
 ```
 
