@@ -60,7 +60,7 @@ Install the package with Nix, then perform the first identity creation as the
 logged-in user on the Mac:
 
 ```text
-nix profile install github:ryoppippi/nix-secure-enclave-key
+nix profile install github:x-ryoppippi/nix-secure-enclave-key
 nix-secure-enclave-key doctor
 nix-secure-enclave-key setup
 nix-secure-enclave-key pub
@@ -70,7 +70,7 @@ For a one-off invocation without installing the package, pass the command to
 `nix run`:
 
 ```text
-nix run github:ryoppippi/nix-secure-enclave-key -- doctor
+nix run github:x-ryoppippi/nix-secure-enclave-key -- doctor
 ```
 
 The defaults are:
@@ -290,7 +290,7 @@ Set `system.primaryUser`, then configure the module in the system configuration:
 
 ```nix
 {
-  inputs.nix-secure-enclave-key.url = "github:ryoppippi/nix-secure-enclave-key";
+  inputs.nix-secure-enclave-key.url = "github:x-ryoppippi/nix-secure-enclave-key";
 
   modules = [
     inputs.nix-secure-enclave-key.darwinModules.default
