@@ -80,17 +80,17 @@ def check-apply [root: string, package: string] {
 
     with-env $isolated {
         let dry = output $root $sek ["apply" "--dry-run" "--config" $config]
-        require ($dry | str contains "Would add 'Include config.d/secure-enclave-key'") "apply --dry-run did not plan the SSH Include"
+        require ($dry | str contains "Would add 'Include secure-enclave-key/config'") "apply --dry-run did not plan the SSH Include"
         require ($dry | str contains "--type signing --title 'work-") "apply --dry-run did not print the GitHub registration"
-        require (not ($home | path join ".ssh/config.d" | path exists)) "apply --dry-run wrote the SSH snippet"
+        require (not ($home | path join ".ssh/secure-enclave-key" | path exists)) "apply --dry-run wrote the SSH snippet"
 
         # A real apply must never reach GitHub, even when an inherited token would allow it.
         open $config | reject identities.work.github | to json | save --force $config
         output $root $sek ["apply" "--config" $config] | ignore
         let ssh_config = open --raw ($home | path join ".ssh/config")
-        require ($ssh_config | str ends-with "\nMatch all\n  Include config.d/secure-enclave-key\n") "apply did not put the SSH Include last"
+        require ($ssh_config | str ends-with "\nMatch all\n  Include secure-enclave-key/config\n") "apply did not put the SSH Include last"
         require ($ssh_config | str contains "Host example") "apply dropped the existing SSH config"
-        let snippet = open --raw ($home | path join ".ssh/config.d/secure-enclave-key")
+        let snippet = open --raw ($home | path join ".ssh/secure-enclave-key/config")
         require ($snippet | str contains $"IdentityFile ($home)/fixtures-public-key") "apply did not write the identity to the SSH snippet"
         require ((^git config --global --get gpg.format | str trim) == "ssh") "apply did not set gpg.format"
         require ((^git config --global --get commit.gpgsign | str trim) == "false") "apply ignored signByDefault"

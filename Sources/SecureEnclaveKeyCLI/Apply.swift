@@ -76,7 +76,8 @@ struct Apply: ParsableCommand {
     }
 
     if let destination = try? manager.destinationOfSymbolicLink(atPath: configPath) {
-      if (try? String(contentsOfFile: configPath, encoding: .utf8)).flatMap(SSHConfig.addingInclude) != nil {
+      let linked = try? String(contentsOfFile: configPath, encoding: .utf8)
+      if linked.map({ SSHConfig.addingInclude(to: $0) != nil }) ?? true {
         print(
           "\(configPath) links to \(destination), so add 'Match all' and '\(SSHConfig.includeLine)' at its end yourself."
         )
@@ -131,13 +132,10 @@ struct Apply: ParsableCommand {
     let name = "secure-enclave-key-git-sign"
     let invoked = CommandLine.arguments.first ?? ""
     let command = invoked.contains("/") ? invoked : Command.find(invoked)
-    let sibling = command.map { command in
-      let absolute = command.hasPrefix("/") ? command : "\(FileManager.default.currentDirectoryPath)/\(command)"
-      let directory = absolute.split(separator: "/").dropLast().filter { $0 != "." }.joined(separator: "/")
-      return "/\(directory)/\(name)"
-    }
+    let sibling = command.map { "\((absolute($0) as NSString).deletingLastPathComponent)/\(name)" }
     guard
-      let path = sibling.flatMap({ FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }) ?? Command.find(name)
+      let path = sibling.flatMap({ FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil })
+        ?? Command.find(name).map(absolute)
     else {
       throw SecureEnclaveKeyError("cannot find \(name) next to \(invoked) or on PATH")
     }
@@ -147,5 +145,12 @@ struct Apply: ParsableCommand {
           + "(for example `nix profile install github:x-ryoppippi/secure-enclave-key`) and run apply from there")
     }
     return path
+  }
+
+  /// Anchors a relative path at the working directory and drops `.` segments, keeping `..` and
+  /// symlinks as they are: Git would resolve a relative program from each repository it signs in.
+  static func absolute(_ path: String) -> String {
+    let anchored = path.hasPrefix("/") ? path : "\(FileManager.default.currentDirectoryPath)/\(path)"
+    return "/" + anchored.split(separator: "/").filter { $0 != "." }.joined(separator: "/")
   }
 }

@@ -113,6 +113,20 @@ public struct Config: Decodable, Sendable, Equatable {
     if let name = config.signingIdentity, config.identities[name] == nil {
       throw SecureEnclaveKeyError("\(source): signingIdentity '\(name)' must name one of the configured identities")
     }
+    var owners: [String: String] = [:]
+    for named in config.namedIdentities {
+      let keyFile = named.paths.keyFile
+      do {
+        _ = try SSHConfig.quote(keyFile)
+      } catch let error as SecureEnclaveKeyError {
+        throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile: \(error.description)")
+      }
+      let file = URL(fileURLWithPath: keyFile).standardizedFileURL.path
+      if let owner = owners.updateValue(named.name, forKey: file) {
+        throw SecureEnclaveKeyError(
+          "\(source): identities \(owner) and \(named.name) both use \(keyFile); each identity needs its own keyFile")
+      }
+    }
     return config
   }
 
@@ -124,6 +138,12 @@ public struct Config: Decodable, Sendable, Equatable {
       }
       if let unknown = dictionary.keys.sorted().first(where: { !allowed.contains($0) }) {
         throw SecureEnclaveKeyError("\(source): unknown key '\(unknown)' in \(path)")
+      }
+      // decodeIfPresent reads null as absent, which would turn a null protection into the default.
+      if let null = dictionary.keys.sorted().first(where: {
+        dictionary[$0] is NSNull && !(path == "the top level" && $0 == CodingKeys.signingIdentity.rawValue)
+      }) {
+        throw SecureEnclaveKeyError("\(source): '\(null)' in \(path) must not be null")
       }
       return dictionary
     }
@@ -172,7 +192,8 @@ public enum GitHubKeyKind: String, CaseIterable, Decodable, Sendable {
 extension Protection: Decodable {}
 
 public enum SSHConfig {
-  public static let includeTarget = "config.d/secure-enclave-key"
+  /// Kept out of `config.d`, which an earlier `Include config.d/*` would load ahead of the user's rules.
+  public static let includeTarget = "secure-enclave-key/config"
   public static let includeLine = "Include \(includeTarget)"
 
   public static func snippet(identityFiles: [String]) throws -> String {
@@ -183,11 +204,14 @@ public enum SSHConfig {
       .joined(separator: "\n")
   }
 
-  /// Encodes a path as one ssh_config argument: IdentityFile expands `%` tokens, and the
+  /// Encodes a path as one ssh_config argument: IdentityFile expands `%` tokens and `${...}`, and the
   /// tokenizer honors quotes, backslashes, whitespace, and `#`.
   static func quote(_ path: String) throws -> String {
     guard !path.contains(where: \.isNewline) else {
       throw SecureEnclaveKeyError("SSH config cannot hold a path with a line break: \(path)")
+    }
+    guard !path.contains("${") else {
+      throw SecureEnclaveKeyError("SSH expands ${...} in IdentityFile, so it cannot hold \(path)")
     }
     let escaped = path.replacingOccurrences(of: "%", with: "%%")
     guard escaped.contains(where: { $0.isWhitespace || "\"'\\#".contains($0) }) else {

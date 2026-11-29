@@ -192,14 +192,14 @@ func configRejectsInvalidInput(json: String, message: String) throws {
 
 @Test func sshIncludeGoesLastOnce() throws {
   let updated = try #require(SSHConfig.addingInclude(to: "Host example\n  User me\n"))
-  #expect(updated == "Host example\n  User me\n\nMatch all\n  Include config.d/secure-enclave-key\n")
+  #expect(updated == "Host example\n  User me\n\nMatch all\n  Include secure-enclave-key/config\n")
   #expect(SSHConfig.addingInclude(to: updated) == nil)
-  #expect(SSHConfig.addingInclude(to: "") == "Match all\n  Include config.d/secure-enclave-key\n")
-  #expect(SSHConfig.addingInclude(to: "include   config.d/secure-enclave-key\n") == nil)
-  #expect(SSHConfig.addingInclude(to: "Host=*\n  Include config.d/secure-enclave-key\n") == nil)
-  #expect(SSHConfig.addingInclude(to: "Host work\n  Include config.d/secure-enclave-key\n") != nil)
-  #expect(SSHConfig.addingInclude(to: "Host=work\n  Include config.d/secure-enclave-key\n") != nil)
-  #expect(SSHConfig.addingInclude(to: "Match host work\n  Include config.d/secure-enclave-key\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "") == "Match all\n  Include secure-enclave-key/config\n")
+  #expect(SSHConfig.addingInclude(to: "include   secure-enclave-key/config\n") == nil)
+  #expect(SSHConfig.addingInclude(to: "Host=*\n  Include secure-enclave-key/config\n") == nil)
+  #expect(SSHConfig.addingInclude(to: "Host work\n  Include secure-enclave-key/config\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "Host=work\n  Include secure-enclave-key/config\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "Match host work\n  Include secure-enclave-key/config\n") != nil)
 }
 
 @Test func sshSnippetQuotesPaths() throws {
@@ -213,4 +213,20 @@ func configRejectsInvalidInput(json: String, message: String) throws {
 @Test func configWithoutSigningIdentityLeavesGitAlone() throws {
   let config = try Config.parse(Data(#"{"identities": {"ssh": {"keyFile": "~/.ssh/id_ssh"}}}"#.utf8))
   #expect(config.signing == nil)
+}
+
+@Test func configRejectsKeyFilesSSHOrApplyCannotKeepApart() {
+  func parse(_ json: String) throws { _ = try Config.parse(Data(json.utf8)) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "/k/id"}, "b": {"keyFile": "/k/./id"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "/k/${USER}"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "/k/id", "protection": null}}}"#)
+  }
+  #expect(throws: Never.self) { try parse(#"{"identities": {"a": {"keyFile": "/k/id"}}, "signingIdentity": null}"#) }
+}
+
+@Test func homeExpandsNamedUsers() {
+  #expect(Home.expand("~root/x") == NSString(string: "~root/x").expandingTildeInPath)
 }

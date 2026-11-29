@@ -98,8 +98,8 @@ secure-enclave-key apply
 ```
 
 `apply` is idempotent. It creates each missing identity and SSH stub, writes
-every identity to `~/.ssh/config.d/secure-enclave-key`, appends
-`Include config.d/secure-enclave-key` under `Match all` to the end of
+every identity to `~/.ssh/secure-enclave-key/config`, appends
+`Include secure-enclave-key/config` under `Match all` to the end of
 `~/.ssh/config`, so host-specific rules above it still win, sets the
 global Git signing configuration when `signingIdentity` is set (omit it to use
 the keys for SSH only), and registers keys with GitHub where

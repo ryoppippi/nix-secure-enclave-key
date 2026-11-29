@@ -140,6 +140,9 @@ public enum Home {
     if path == "~" {
       return directory
     }
-    return path.hasPrefix("~/") ? directory + path.dropFirst() : path
+    if path.hasPrefix("~/") {
+      return directory + path.dropFirst()
+    }
+    return NSString(string: path).expandingTildeInPath
   }
 }
