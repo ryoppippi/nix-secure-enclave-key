@@ -9,6 +9,10 @@ let package = Package(
     .executable(name: "nix-secure-enclave-key", targets: ["NixSecureEnclaveKeyCLI"]),
     .executable(name: "nix-secure-enclave-key-git-sign", targets: ["NixSecureEnclaveKeyGitSign"]),
   ],
+  dependencies: [
+    // Keep in step with nixpkgs' swift-argument-parser, whose source package.nix builds.
+    .package(url: "https://github.com/apple/swift-argument-parser", from: "1.8.2")
+  ],
   targets: [
     .target(
       name: "SecureEnclaveKey",
@@ -17,7 +21,10 @@ let package = Package(
         .linkedFramework("SystemConfiguration"),
       ]
     ),
-    .executableTarget(name: "NixSecureEnclaveKeyCLI", dependencies: ["SecureEnclaveKey"]),
+    .executableTarget(
+      name: "NixSecureEnclaveKeyCLI",
+      dependencies: ["SecureEnclaveKey", .product(name: "ArgumentParser", package: "swift-argument-parser")]
+    ),
     .executableTarget(name: "NixSecureEnclaveKeyGitSign", dependencies: ["SecureEnclaveKey"]),
     .testTarget(
       name: "SecureEnclaveKeyTests",

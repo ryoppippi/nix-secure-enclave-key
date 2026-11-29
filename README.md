@@ -466,8 +466,11 @@ normal SSH file permissions.
 
 ## Development
 
-The CLI is a dependency-free Swift package. The `justfile` holds the commands
-CI runs; `just` lists them:
+The CLI is a Swift package whose only dependency is
+[swift-argument-parser](https://github.com/apple/swift-argument-parser), linked
+statically, so the installed package depends on nothing outside macOS. The
+end-to-end tests are Nushell scripts that fetch Nushell through `nix shell`
+when run. The `justfile` holds the commands CI runs; `just` lists them:
 
 ```text
 just test       # swift test with the Xcode toolchain

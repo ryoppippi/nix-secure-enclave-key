@@ -4,7 +4,7 @@
 }:
 
 let
-  inherit (swiftPackages) stdenv swift;
+  inherit (swiftPackages) stdenv swift swift-argument-parser;
 in
 assert lib.assertMsg (lib.versionAtLeast swift.version "6")
   "nix-secure-enclave-key needs Swift 6 or newer; this nixpkgs ships Swift ${swift.version}.";
@@ -31,17 +31,31 @@ stdenv.mkDerivation {
       -module-cache-path "$NIX_BUILD_TOP/module-cache")
 
     mkdir build
+    # nixpkgs ships ArgumentParser only as a dylib without a module, so build it
+    # statically from the same source to keep the runtime closure free of it.
+    shopt -s globstar
+    parser=${swift-argument-parser.src}/Sources
+    swiftc "''${swiftFlags[@]}" -parse-as-library -module-name ArgumentParserToolInfo \
+      -emit-module -emit-module-path build/ArgumentParserToolInfo.swiftmodule \
+      -emit-library -static -o build/libArgumentParserToolInfo.a \
+      "$parser"/ArgumentParserToolInfo/**/*.swift
+    swiftc "''${swiftFlags[@]}" -parse-as-library -module-name ArgumentParser -I build \
+      -emit-module -emit-module-path build/ArgumentParser.swiftmodule \
+      -emit-library -static -o build/libArgumentParser.a \
+      "$parser"/ArgumentParser/**/*.swift
+
     swiftc "''${swiftFlags[@]}" -parse-as-library -module-name SecureEnclaveKey \
       -emit-module -emit-module-path build/SecureEnclaveKey.swiftmodule \
       -emit-library -static -o build/libSecureEnclaveKey.a \
       Sources/SecureEnclaveKey/*.swift
 
     build_executable() {
-      swiftc "''${swiftFlags[@]}" -module-name "$2" -I build -L build -lSecureEnclaveKey \
+      swiftc "''${swiftFlags[@]}" "''${@:3}" -module-name "$2" -I build -L build \
+        -lSecureEnclaveKey -lArgumentParser -lArgumentParserToolInfo \
         -framework Security -framework SystemConfiguration \
         -o "build/$1" Sources/"$2"/*.swift
     }
-    build_executable nix-secure-enclave-key NixSecureEnclaveKeyCLI
+    build_executable nix-secure-enclave-key NixSecureEnclaveKeyCLI -parse-as-library
     build_executable nix-secure-enclave-key-git-sign NixSecureEnclaveKeyGitSign
 
     runHook postBuild

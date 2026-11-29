@@ -32,8 +32,8 @@ check:
 
 # Exercise the packaged CLI without touching the Secure Enclave.
 e2e:
-    ./tests/e2e.sh .
+    ./tests/e2e.nu .
 
 # Create real Secure Enclave identities and sign with them.
 e2e-secure-enclave:
-    ./tests/e2e-secure-enclave.sh .
+    ./tests/e2e-secure-enclave.nu .
