@@ -33,6 +33,10 @@ struct Apply: ParsableCommand {
 
     for named in identities where named.identity.github.autoAdd {
       let github = named.identity.github
+      if dryRun && !named.paths.publicExists {
+        print("Would register \(named.paths.publicFile) with GitHub as \(github.type.rawValue) once it is created")
+        continue
+      }
       let publicKey = try named.paths.readPublicKey()
       let fingerprint = try publicKey.fingerprint
       let title =

@@ -80,6 +80,20 @@ def check-apply [root: string, package: string] {
         require (not ($again | str contains "Set git config")) "a second apply changed the Git config again"
     }
 
+    {
+        identities: {
+            fresh: {
+                keyFile: "~/.ssh/id_fresh"
+                github: {autoAdd: true}
+            }
+        }
+        signingIdentity: "fresh"
+    } | to json | save --force $config
+    with-env {HOME: $home, XDG_CONFIG_HOME: ($home | path join ".config")} {
+        let fresh = output $root $package ["apply" "--dry-run" "--config" $config]
+        require ($fresh | str contains "once it is created") "apply --dry-run failed on an identity that does not exist yet"
+    }
+
     $"{\"identities\": {\"a\": {\"keyFile\": \"k\"}}, \"signingIdentity\": \"a\", \"signbydefault\": true}" | save --force $config
     let invalid = run-package $root $package ["apply" "--dry-run" "--config" $config]
     require (
