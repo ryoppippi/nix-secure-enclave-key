@@ -116,10 +116,10 @@ public struct Config: Decodable, Sendable, Equatable {
     var owners: [String: String] = [:]
     var labels: [String: String] = [:]
     for named in config.namedIdentities {
-      guard named.identity.keyFile.hasPrefix("/") || named.identity.keyFile.hasPrefix("~") else {
+      guard Home.expand(named.identity.keyFile).hasPrefix("/") else {
         throw SecureEnclaveKeyError(
-          "\(source): identities.\(named.name).keyFile must be absolute or start with ~, not relative to where apply runs"
-        )
+          "\(source): identities.\(named.name).keyFile must be absolute or start with ~ and a known user, "
+            + "not relative to where apply runs")
       }
       // A label names the Secure Enclave key, so two identities with one label would share it.
       if let owner = labels.updateValue(named.name, forKey: named.label) {
@@ -133,6 +133,11 @@ public struct Config: Decodable, Sendable, Equatable {
         throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile: \(error.description)")
       }
       let file = URL(fileURLWithPath: keyFile).standardizedFileURL.path
+      if let output = SSHConfig.outputs.first(where: {
+        [file, file + ".pub"].map { $0.lowercased() }.contains($0.lowercased())
+      }) {
+        throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile must not overwrite \(output)")
+      }
       if let owner = owners.updateValue(named.name, forKey: file) {
         throw SecureEnclaveKeyError(
           "\(source): identities \(owner) and \(named.name) both use \(keyFile); each identity needs its own keyFile")
@@ -206,6 +211,12 @@ public enum SSHConfig {
   /// Kept out of `config.d`, which an earlier `Include config.d/*` would load ahead of the user's rules.
   public static let includeTarget = "secure-enclave-key/config"
   public static let includeLine = "Include \(includeTarget)"
+
+  public static var configPath: String { Home.expand("~/.ssh/config") }
+  public static var snippetPath: String { Home.expand("~/.ssh/\(includeTarget)") }
+
+  /// The files apply writes, which a keyFile must not name. macOS volumes ignore case by default.
+  static var outputs: [String] { [configPath, snippetPath] }
 
   public static func snippet(identityFiles: [String]) throws -> String {
     try

@@ -223,6 +223,13 @@ func configRejectsInvalidInput(json: String, message: String) throws {
   #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "/k/${USER}"}}}"#) }
   #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "id_a"}}}"#) }
   #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "~nonexistent-user-4f1c/id_a"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/Config"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/secure-enclave-key/config"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) {
     try parse(
       #"{"identities": {"a": {"keyFile": "/k/a", "label": "b-nix-secure-enclave-key"}, "b": {"keyFile": "/k/b"}}}"#)
   }
@@ -234,4 +241,21 @@ func configRejectsInvalidInput(json: String, message: String) throws {
 
 @Test func homeExpandsNamedUsers() {
   #expect(Home.expand("~root/x") == NSString(string: "~root/x").expandingTildeInPath)
+}
+
+@Test func stubPairMustHoldTheIdentityKey() throws {
+  let other = try SecurityKeyPublicKey(
+    point: P256.Signing.PrivateKey(rawRepresentation: Data(repeating: 0x43, count: 32)).publicKey.x963Representation)
+  let directory = try temporaryDirectory()
+  let paths = KeyPaths(directory.appendingPathComponent("id").path)
+  func write(stub: SecurityKeyPublicKey, pub: SecurityKeyPublicKey) throws {
+    try SecurityKeyStub.encode(stub).write(toFile: paths.keyFile, atomically: true, encoding: .utf8)
+    try (pub.line + "\n").write(toFile: paths.publicFile, atomically: true, encoding: .utf8)
+  }
+  try write(stub: publicKey, pub: publicKey)
+  try paths.requireHolds(publicKey, label: "a")
+  try write(stub: other, pub: publicKey)
+  #expect(throws: SecureEnclaveKeyError.self) { try paths.requireHolds(publicKey, label: "a") }
+  try write(stub: publicKey, pub: other)
+  #expect(throws: SecureEnclaveKeyError.self) { try paths.requireHolds(publicKey, label: "a") }
 }

@@ -31,6 +31,19 @@ public struct KeyPaths: Sendable {
     }
   }
 
+  /// Git signs with the stub and ssh offers the `.pub`, so both must hold this identity's key;
+  /// a path aliased through case folding or a link can otherwise reach another identity's file.
+  public func requireHolds(_ publicKey: SecurityKeyPublicKey, label: String) throws {
+    for path in [keyFile, publicFile] {
+      let contents = try String(contentsOfFile: path, encoding: .utf8)
+      guard try KeyFile.publicKeyBlob(contents: contents) == publicKey.blob else {
+        throw SecureEnclaveKeyError(
+          "\(path) holds a different key than the identity labeled \(label); "
+            + "point keyFile at a path of its own or move the existing files away")
+      }
+    }
+  }
+
   public func readPublicKey() throws -> OpenSSHPublicKeyLine {
     guard publicExists else {
       throw SecureEnclaveKeyError("public key not found: \(publicFile); run 'secure-enclave-key setup' first")
@@ -103,10 +116,8 @@ public enum IdentityManager {
     let stubCreated = !paths.keyExists
     if stubCreated {
       try paths.writeStub(for: identity.publicKey)
-    } else if try paths.readPublicKey().keyData != OpenSSHPublicKeyLine(parsing: identity.publicKey.line).keyData {
-      throw SecureEnclaveKeyError(
-        "\(paths.publicFile) holds a different key than the identity labeled \(label); "
-          + "point keyFile at a path of its own or move the existing files away")
+    } else {
+      try paths.requireHolds(identity.publicKey, label: label)
     }
 
     return EnsureResult(

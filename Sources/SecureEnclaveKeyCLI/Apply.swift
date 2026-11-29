@@ -57,9 +57,8 @@ struct Apply: ParsableCommand {
   }
 
   private func applySSH(identityFiles: [String]) throws {
-    let directory = Home.expand("~/.ssh")
-    let snippetPath = "\(directory)/\(SSHConfig.includeTarget)"
-    let configPath = "\(directory)/config"
+    let snippetPath = SSHConfig.snippetPath
+    let configPath = SSHConfig.configPath
     let snippet = try SSHConfig.snippet(identityFiles: identityFiles)
     let manager = FileManager.default
 
