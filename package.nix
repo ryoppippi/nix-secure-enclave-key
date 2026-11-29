@@ -1,23 +1,55 @@
 {
   lib,
-  stdenvNoCC,
-  nushell,
+  swiftPackages,
 }:
 
-stdenvNoCC.mkDerivation {
+let
+  inherit (swiftPackages) stdenv swift;
+in
+assert lib.assertMsg (lib.versionAtLeast swift.version "6")
+  "nix-secure-enclave-key needs Swift 6 or newer; this nixpkgs ships Swift ${swift.version}.";
+stdenv.mkDerivation {
   pname = "nix-secure-enclave-key";
   version = "0.1.0";
 
-  dontUnpack = true;
+  src = lib.fileset.toSource {
+    root = ./.;
+    fileset = ./Sources;
+  };
+
+  strictDeps = true;
+
+  nativeBuildInputs = [ swift ];
+
+  # Call swiftc directly: nixpkgs' swiftpm is not always in the binary cache, and
+  # building it from source would dominate every install.
+  buildPhase = ''
+    runHook preBuild
+
+    swiftFlags=(-O -wmo -swift-version 6
+      -target "${stdenv.hostPlatform.darwinArch}-apple-macosx${stdenv.hostPlatform.darwinMinVersion}"
+      -module-cache-path "$NIX_BUILD_TOP/module-cache")
+
+    mkdir build
+    swiftc "''${swiftFlags[@]}" -parse-as-library -module-name SecureEnclaveKey \
+      -emit-module -emit-module-path build/SecureEnclaveKey.swiftmodule \
+      -emit-library -static -o build/libSecureEnclaveKey.a \
+      Sources/SecureEnclaveKey/*.swift
+
+    build_executable() {
+      swiftc "''${swiftFlags[@]}" -module-name "$2" -I build -L build -lSecureEnclaveKey \
+        -framework Security -framework SystemConfiguration \
+        -o "build/$1" Sources/"$2"/*.swift
+    }
+    build_executable nix-secure-enclave-key NixSecureEnclaveKeyCLI
+    build_executable nix-secure-enclave-key-git-sign NixSecureEnclaveKeyGitSign
+
+    runHook postBuild
+  '';
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 ${./src/nix-secure-enclave-key.nu} "$out/bin/nix-secure-enclave-key"
-    substituteInPlace "$out/bin/nix-secure-enclave-key" \
-      --replace-fail '#!/usr/bin/env nu' '#!${nushell}/bin/nu'
-    install -Dm755 ${./src/nix-secure-enclave-key-git-sign.nu} "$out/bin/nix-secure-enclave-key-git-sign"
-    substituteInPlace "$out/bin/nix-secure-enclave-key-git-sign" \
-      --replace-fail '#!/usr/bin/env nu' '#!${nushell}/bin/nu'
+    install -Dm755 -t "$out/bin" build/nix-secure-enclave-key build/nix-secure-enclave-key-git-sign
     runHook postInstall
   '';
 

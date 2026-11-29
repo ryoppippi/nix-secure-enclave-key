@@ -25,8 +25,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
-      - name: Check Nix formatting
-        run: cd dev && nix fmt -- --fail-on-change
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
+      - name: Check formatting
+        run: just fmt-check
 
   whitespace:
     name: Check whitespace
@@ -39,11 +41,14 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Check whitespace
-        run: git diff --check HEAD^ HEAD
+        run: just whitespace
 
   test:
-    name: Check Nushell sources
+    name: Run Swift tests
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -51,8 +56,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
-      - name: Check Nushell sources
-        run: ./tests/check.nu .
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
+      - name: Run Swift tests
+        run: just test
 
   flake-check:
     name: Check flake and nix-darwin module
@@ -63,8 +70,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Run flake checks
-        run: cd dev && nix flake check -L
+        run: just check
 
   e2e:
     name: Run packaged macOS E2E
@@ -75,8 +84,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Run packaged macOS E2E
-        run: ./tests/e2e.nu .
+        run: just e2e
 
   secure-enclave-e2e:
     name: Try Secure Enclave E2E
@@ -88,8 +99,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Try Secure Enclave E2E
-        run: ./tests/e2e-secure-enclave.nu .
+        run: just e2e-secure-enclave
 
   build:
     name: Build package
@@ -101,5 +114,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Build package
-        run: nix build .#default --no-link --print-build-logs
+        run: just nix-build
