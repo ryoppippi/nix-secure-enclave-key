@@ -17,10 +17,10 @@ concurrency:
 
 jobs:
   ci:
-    # One job with parallel steps: GitHub caps an account at five concurrent
-    # macOS jobs, and every job repeats the Nix setup and toolchain download.
+    # One job with parallel steps: every separate job would repeat the Nix
+    # setup and the Swift toolchain download.
     name: CI
-    runs-on: macos-latest
+    runs-on: blacksmith-6vcpu-macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
