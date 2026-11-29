@@ -28,7 +28,7 @@ struct Apply: ParsableCommand {
       }
     }
 
-    try applySSH(identityFiles: identities.map(\.identity.keyFile))
+    try applySSH(identityFiles: identities.map(\.paths.keyFile))
     try applyGit(config)
 
     for named in identities where named.identity.github.autoAdd {
@@ -77,7 +77,7 @@ struct Apply: ParsableCommand {
       }
       return
     }
-    let existing = (try? String(contentsOfFile: configPath, encoding: .utf8)) ?? ""
+    let existing = manager.fileExists(atPath: configPath) ? try String(contentsOfFile: configPath, encoding: .utf8) : ""
     guard let updated = SSHConfig.addingInclude(to: existing) else {
       return
     }
