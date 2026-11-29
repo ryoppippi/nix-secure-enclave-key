@@ -23,7 +23,26 @@ public struct EnclaveIdentity {
 public enum EnclaveKeychain {
   static let tokenPrefix = "com.apple.ctkcard"
 
+  /// Every Secure Enclave identity whose key can be loaded.
   public static func identities() throws -> [EnclaveIdentity] {
+    try entries().compactMap { try? load($0) }
+  }
+
+  /// Looks the label up before loading any key, so an identity whose key
+  /// cannot be read is reported instead of being mistaken for a missing one.
+  public static func identity(label: String) throws -> EnclaveIdentity? {
+    let matches = try entries().filter { $0.label == label }
+    guard matches.count <= 1 else {
+      throw SecureEnclaveKeyError("multiple Secure Enclave identities matched label: \(label)")
+    }
+    return try matches.first.map(load)
+  }
+
+  public static func identity(matching publicKey: SecurityKeyPublicKey) throws -> EnclaveIdentity? {
+    try identities().first { $0.publicKey.point == publicKey.point }
+  }
+
+  private static func entries() throws -> [(label: String, identity: SecIdentity)] {
     let query: [CFString: Any] = [
       kSecClass: kSecClassIdentity,
       kSecUseDataProtectionKeychain: true,
@@ -49,29 +68,21 @@ public enum EnclaveKeychain {
       else {
         return nil
       }
-      var privateKey: SecKey?
-      let keyStatus = SecIdentityCopyPrivateKey(reference as! SecIdentity, &privateKey)
-      guard keyStatus == errSecSuccess, let privateKey, let publicKey = SecKeyCopyPublicKey(privateKey),
-        let attributes = SecKeyCopyAttributes(publicKey) as? [CFString: Any],
-        attributes[kSecAttrKeyType] as? String == kSecAttrKeyTypeECSECPrimeRandom as String,
-        let point = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?,
-        let sshPublicKey = try? SecurityKeyPublicKey(point: point)
-      else {
-        return nil
-      }
-      return EnclaveIdentity(label: label, publicKey: sshPublicKey, privateKey: privateKey)
+      return (label, reference as! SecIdentity)
     }
   }
 
-  public static func identity(label: String) throws -> EnclaveIdentity? {
-    let matches = try identities().filter { $0.label == label }
-    guard matches.count <= 1 else {
-      throw SecureEnclaveKeyError("multiple Secure Enclave identities matched label: \(label)")
+  private static func load(_ entry: (label: String, identity: SecIdentity)) throws -> EnclaveIdentity {
+    var privateKey: SecKey?
+    let status = SecIdentityCopyPrivateKey(entry.identity, &privateKey)
+    guard status == errSecSuccess, let privateKey, let publicKey = SecKeyCopyPublicKey(privateKey),
+      let attributes = SecKeyCopyAttributes(publicKey) as? [CFString: Any],
+      attributes[kSecAttrKeyType] as? String == kSecAttrKeyTypeECSECPrimeRandom as String,
+      let point = SecKeyCopyExternalRepresentation(publicKey, nil) as Data?
+    else {
+      throw SecureEnclaveKeyError("could not read the key of Secure Enclave identity '\(entry.label)'")
     }
-    return matches.first
-  }
-
-  public static func identity(matching publicKey: SecurityKeyPublicKey) throws -> EnclaveIdentity? {
-    try identities().first { $0.publicKey.point == publicKey.point }
+    return EnclaveIdentity(
+      label: entry.label, publicKey: try SecurityKeyPublicKey(point: point), privateKey: privateKey)
   }
 }

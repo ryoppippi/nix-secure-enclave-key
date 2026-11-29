@@ -44,16 +44,17 @@ func execSSHKeygen(_ arguments: [String]) -> Never {
   exit(1)
 }
 
-/// Finds the Secure Enclave identity behind a key file, or nil when the key
-/// file names an ordinary key that ssh-keygen should sign with.
-func enclaveIdentity(keyFile: String) throws -> EnclaveIdentity? {
+/// Finds the Secure Enclave identity behind a key file, or nil when ssh-keygen
+/// should sign instead: an ordinary key, a security key held elsewhere (such as
+/// a forwarded agent), or a keychain that cannot be queried.
+func enclaveIdentity(keyFile: String) -> EnclaveIdentity? {
   guard let contents = try? String(contentsOfFile: keyFile, encoding: .utf8),
     let blob = try? KeyFile.publicKeyBlob(contents: contents),
     let publicKey = try? SecurityKeyPublicKey(blob: blob)
   else {
     return nil
   }
-  return try EnclaveKeychain.identity(matching: publicKey)
+  return try? EnclaveKeychain.identity(matching: publicKey)
 }
 
 func sign(_ request: SignRequest, with identity: EnclaveIdentity) throws {
@@ -90,7 +91,7 @@ guard let request = SignRequest(arguments) else {
 }
 
 do {
-  guard let identity = try enclaveIdentity(keyFile: request.keyFile!) else {
+  guard let identity = enclaveIdentity(keyFile: request.keyFile!) else {
     execSSHKeygen(arguments)
   }
   try sign(request, with: identity)
