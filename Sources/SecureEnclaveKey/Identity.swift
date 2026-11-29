@@ -97,9 +97,16 @@ public enum IdentityManager {
       identity = try create(label: label, protection: protection)
     }
 
+    guard let identity else {
+      throw SecureEnclaveKeyError("no Secure Enclave identity labeled \(label)")
+    }
     let stubCreated = !paths.keyExists
-    if stubCreated, let identity {
+    if stubCreated {
       try paths.writeStub(for: identity.publicKey)
+    } else if try paths.readPublicKey().keyData != OpenSSHPublicKeyLine(parsing: identity.publicKey.line).keyData {
+      throw SecureEnclaveKeyError(
+        "\(paths.publicFile) holds a different key than the identity labeled \(label); "
+          + "point keyFile at a path of its own or move the existing files away")
     }
 
     return EnsureResult(

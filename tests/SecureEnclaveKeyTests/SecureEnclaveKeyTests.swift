@@ -221,6 +221,11 @@ func configRejectsInvalidInput(json: String, message: String) throws {
     try parse(#"{"identities": {"a": {"keyFile": "/k/id"}, "b": {"keyFile": "/k/./id"}}}"#)
   }
   #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "/k/${USER}"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "id_a"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(
+      #"{"identities": {"a": {"keyFile": "/k/a", "label": "b-nix-secure-enclave-key"}, "b": {"keyFile": "/k/b"}}}"#)
+  }
   #expect(throws: SecureEnclaveKeyError.self) {
     try parse(#"{"identities": {"a": {"keyFile": "/k/id", "protection": null}}}"#)
   }

@@ -114,7 +114,18 @@ public struct Config: Decodable, Sendable, Equatable {
       throw SecureEnclaveKeyError("\(source): signingIdentity '\(name)' must name one of the configured identities")
     }
     var owners: [String: String] = [:]
+    var labels: [String: String] = [:]
     for named in config.namedIdentities {
+      guard named.identity.keyFile.hasPrefix("/") || named.identity.keyFile.hasPrefix("~") else {
+        throw SecureEnclaveKeyError(
+          "\(source): identities.\(named.name).keyFile must be absolute or start with ~, not relative to where apply runs"
+        )
+      }
+      // A label names the Secure Enclave key, so two identities with one label would share it.
+      if let owner = labels.updateValue(named.name, forKey: named.label) {
+        throw SecureEnclaveKeyError(
+          "\(source): identities \(owner) and \(named.name) both use the label \(named.label)")
+      }
       let keyFile = named.paths.keyFile
       do {
         _ = try SSHConfig.quote(keyFile)

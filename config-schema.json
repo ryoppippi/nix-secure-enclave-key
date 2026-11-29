@@ -35,7 +35,8 @@
       "properties": {
         "keyFile": {
           "type": "string",
-          "description": "Path to the non-secret SSH stub; the public key is stored at `<keyFile>.pub`."
+          "pattern": "^[/~]",
+          "description": "Absolute or `~`-prefixed path to the non-secret SSH stub; the public key is stored at `<keyFile>.pub`. Each identity needs its own."
         },
         "label": {
           "type": "string",
