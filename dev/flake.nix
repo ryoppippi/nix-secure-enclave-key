@@ -135,7 +135,7 @@
                 system.stateVersion = 6;
                 programs.secure-enclave-key = {
                   enable = true;
-                  identities.ssh.keyFile = "~/.ssh/id_ssh";
+                  identities.ssh.keyFile = "~/.ssh/id ssh#1";
                 };
               })
             ];
@@ -224,7 +224,7 @@
             pkgs.runCommand "secure-enclave-key-renamed-option-accepted" { } "touch $out";
 
           checks.ssh-only-config =
-            assert pkgs.lib.hasInfix "IdentityFile ~/.ssh/id_ssh"
+            assert pkgs.lib.hasInfix "IdentityFile \"~/.ssh/id ssh#1\""
               ssh-only-system.config.programs.ssh.extraConfig;
             assert
               !pkgs.lib.hasInfix "gpg.format" ssh-only-system.config.system.activationScripts.postActivation.text;

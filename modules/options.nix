@@ -30,7 +30,7 @@
           options = {
             keyFile = lib.mkOption {
               type = lib.types.str;
-              description = "Path to this identity's non-secret SSH stub or public-key reference; the public key is read from the matching .pub file.";
+              description = "Literal path to this identity's non-secret SSH stub or public-key reference; the public key is read from the matching .pub file. It is quoted for SSH config as needed, so quotes, backslashes, %, \${ and line breaks are rejected rather than passed to ssh as syntax.";
             };
 
             label = lib.mkOption {

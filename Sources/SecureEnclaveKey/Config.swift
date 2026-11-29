@@ -116,6 +116,11 @@ public struct Config: Decodable, Sendable, Equatable {
     var owners: [String: String] = [:]
     var labels: [String: String] = [:]
     for named in config.namedIdentities {
+      do {
+        try SSHConfig.requireLiteralPath(named.identity.keyFile)
+      } catch let error as SecureEnclaveKeyError {
+        throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile: \(error.description)")
+      }
       guard Home.expand(named.identity.keyFile).hasPrefix("/") else {
         throw SecureEnclaveKeyError(
           "\(source): identities.\(named.name).keyFile must be absolute or start with ~ and a known user, "
@@ -228,20 +233,34 @@ public enum SSHConfig {
       .joined(separator: "\n")
   }
 
-  /// Encodes a path as one ssh_config argument: IdentityFile expands `%` tokens and `${...}`, and the
-  /// tokenizer honors quotes, backslashes, whitespace, and `#`.
+  /// Sequences ssh_config reads as syntax rather than as part of a path: quotes and backslashes as
+  /// escaping, `%` and `${` as tokens, CR and LF as the end of the directive. A configured keyFile
+  /// holding one is rejected rather than escaped, so a value written for ssh's own syntax does not
+  /// silently name another file. Matched literally, as code units, so a combining mark cannot hide one.
+  static let syntax = ["\"", "'", "\\", "%", "${", "\n", "\r"]
+
+  /// Rejects a configured keyFile that ssh would not read as the literal path the CLI uses.
+  public static func requireLiteralPath(_ keyFile: String) throws {
+    if let found = syntax.first(where: { keyFile.range(of: $0, options: .literal) != nil }) {
+      throw SecureEnclaveKeyError(
+        "\(keyFile.debugDescription) contains \(found.debugDescription), which SSH config reads as syntax; "
+          + "keyFile is a literal path")
+    }
+  }
+
+  /// Encodes a resolved path as one ssh_config argument. Unlike the configured value, it can carry
+  /// characters from HOME, so it escapes what it can and refuses only what no quoting can carry.
   static func quote(_ path: String) throws -> String {
-    guard !path.contains(where: \.isNewline) else {
-      throw SecureEnclaveKeyError("SSH config cannot hold a path with a line break: \(path)")
+    for unrepresentable in ["\n", "\r", "${"] where path.range(of: unrepresentable, options: .literal) != nil {
+      throw SecureEnclaveKeyError("SSH config cannot hold \(path.debugDescription)")
     }
-    guard !path.contains("${") else {
-      throw SecureEnclaveKeyError("SSH expands ${...} in IdentityFile, so it cannot hold \(path)")
-    }
-    let escaped = path.replacingOccurrences(of: "%", with: "%%")
-    guard escaped.contains(where: { $0.isWhitespace || "\"'\\#".contains($0) }) else {
+    let escaped = path.replacingOccurrences(of: "%", with: "%%", options: .literal)
+    guard escaped.unicodeScalars.contains(where: { $0.properties.isWhitespace || "\"'\\#".unicodeScalars.contains($0) })
+    else {
       return escaped
     }
-    let inner = escaped.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    let inner = escaped.replacingOccurrences(of: "\\", with: "\\\\", options: .literal)
+      .replacingOccurrences(of: "\"", with: "\\\"", options: .literal)
     return "\"\(inner)\""
   }
 

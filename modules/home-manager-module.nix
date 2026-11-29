@@ -7,6 +7,7 @@
 
 let
   cfg = config.programs.secure-enclave-key;
+  ssh = import ./ssh.nix { inherit lib; };
   package = if cfg.shortAlias then cfg.package else cfg.package.override { shortAlias = false; };
   security-key-provider = "/usr/lib/ssh-keychain.dylib";
   resolve-key-file =
@@ -79,6 +80,14 @@ in
         assertion = lib.allUnique (map (identity: identity.label) identities);
         message = "programs.secure-enclave-key.identities must not share a label.";
       }
+      {
+        assertion = lib.all (identity: ssh.representable-identity-file identity.keyFile) identities;
+        message = "programs.secure-enclave-key.identities.*.keyFile is a literal path and must not contain quotes, a backslash, %, \${ or a line break, which SSH config reads as syntax.";
+      }
+      {
+        assertion = lib.allUnique (map (identity: ssh.normalize-path identity.resolvedKeyFile) identities);
+        message = "programs.secure-enclave-key.identities must each use their own keyFile.";
+      }
     ];
 
     home.packages = [ package ] ++ lib.optional has-github-auto-add pkgs.gh;
@@ -87,7 +96,7 @@ in
       enable = lib.mkDefault true;
       enableDefaultConfig = lib.mkDefault false;
       settings."*" = {
-        IdentityFile = map (identity: identity.keyFile) identities;
+        IdentityFile = map (identity: ssh.quote-identity-file identity.keyFile) identities;
         SecurityKeyProvider = security-key-provider;
       };
     };

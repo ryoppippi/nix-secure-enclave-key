@@ -177,6 +177,30 @@ git config --global user.signingkey ~/.ssh/id_enclave_key
 git config --global gpg.ssh.program "$(command -v secure-enclave-key-git-sign)"
 ```
 
+### Key file paths
+
+`keyFile` is a literal path: the CLI creates the stub there, Git signs with it,
+and the SSH configuration quotes it when it contains spaces or `#`. It may
+therefore not contain quotes, backslashes, `%`, `${` or line breaks, which SSH
+config would read as syntax. A value that relied on ssh expanding it, such as
+`~/.ssh/id_%n` or `${HOME}/.ssh/id`, is rejected; write the path itself
+instead, and use a host-specific `IdentityFile` block for per-host keys.
+
+### Default SSH keys
+
+ssh stops trying its default keys, such as `~/.ssh/id_ed25519`, once any
+`IdentityFile` applies to a host, and every setup here sets one for all hosts.
+To keep using a default key on disk, list it yourself, either for every host or
+only for the hosts that need it:
+
+```sshconfig
+Host *
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+Keys loaded into ssh-agent are still offered. With `IdentitiesOnly yes`, a host
+offers only agent keys whose file is listed in `IdentityFile`.
+
 ## SSH login
 
 The generated key is a general SSH authentication key, not a GitHub-only key.
