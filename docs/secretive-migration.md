@@ -39,3 +39,9 @@ Update every machine, repository, CI credential, and signing configuration that
 still depends on the Secretive public key. Once the replacement has been
 verified everywhere, remove the old key through an explicit Secretive action.
 `secure-enclave-key` intentionally has no deletion command for existing identities.
+
+## Keep key material out of dotfiles
+
+No Secure Enclave material belongs in a dotfiles repository. The `.pub` file
+and the SSH stub/reference are local artifacts and should be protected with
+normal SSH file permissions.
