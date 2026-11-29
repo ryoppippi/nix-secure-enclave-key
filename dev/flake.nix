@@ -106,6 +106,26 @@
                 })
               ];
             }).config;
+          shared-label-evaluation =
+            builtins.tryEval
+              (inputs.nix-darwin.lib.darwinSystem {
+                system = "aarch64-darwin";
+                modules = [
+                  inputs.root.darwinModules.default
+                  (_: {
+                    system.primaryUser = "nobody";
+                    system.stateVersion = 6;
+                    programs.secure-enclave-key = {
+                      enable = true;
+                      identities.a = {
+                        keyFile = "~/.ssh/id_a";
+                        label = "b-nix-secure-enclave-key";
+                      };
+                      identities.b.keyFile = "~/.ssh/id_b";
+                    };
+                  })
+                ];
+              }).config.system.build.toplevel.drvPath;
           ssh-only-system = inputs.nix-darwin.lib.darwinSystem {
             system = "aarch64-darwin";
             modules = [
@@ -209,6 +229,10 @@
             assert
               !pkgs.lib.hasInfix "gpg.format" ssh-only-system.config.system.activationScripts.postActivation.text;
             ssh-only-system.config.system.build.toplevel;
+
+          checks.shared-label-rejected =
+            assert !shared-label-evaluation.success;
+            pkgs.runCommand "secure-enclave-key-shared-label-rejected" { } "touch $out";
 
           checks.legacy-config-rejected =
             assert !legacy-config-evaluation.success;
