@@ -33,7 +33,7 @@ public struct KeyPaths: Sendable {
 
   public func readPublicKey() throws -> OpenSSHPublicKeyLine {
     guard publicExists else {
-      throw SecureEnclaveKeyError("public key not found: \(publicFile); run 'nix-secure-enclave-key setup' first")
+      throw SecureEnclaveKeyError("public key not found: \(publicFile); run 'secure-enclave-key setup' first")
     }
     return try OpenSSHPublicKeyLine(parsing: try String(contentsOfFile: publicFile, encoding: .utf8))
   }

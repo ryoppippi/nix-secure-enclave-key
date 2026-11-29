@@ -1,5 +1,5 @@
 {
-  description = "Development checks for nix-secure-enclave-key";
+  description = "Development checks for secure-enclave-key";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
@@ -51,7 +51,7 @@
               (_: {
                 system.primaryUser = "nobody";
                 system.stateVersion = 6;
-                programs.nix-secure-enclave-key = {
+                programs.secure-enclave-key = {
                   enable = true;
                   identities = {
                     git-signing = {
@@ -90,6 +90,22 @@
                   })
                 ];
               }).config.system.build.toplevel.drvPath;
+          renamed-option-config =
+            (inputs.nix-darwin.lib.darwinSystem {
+              system = "aarch64-darwin";
+              modules = [
+                inputs.root.darwinModules.default
+                (_: {
+                  system.primaryUser = "nobody";
+                  system.stateVersion = 6;
+                  programs.nix-secure-enclave-key = {
+                    enable = true;
+                    identities.old.keyFile = "~/.ssh/id_old";
+                    signingIdentity = "old";
+                  };
+                })
+              ];
+            }).config;
         in
         {
           treefmt = {
@@ -134,8 +150,8 @@
             };
           };
 
-          checks.packaged-e2e = pkgs.runCommand "nix-secure-enclave-key-packaged-e2e" { } ''
-            ${pkgs.lib.getExe pkgs.nushell} ${./../tests/e2e.nu} ${./..} --package ${package}/bin/nix-secure-enclave-key
+          checks.packaged-e2e = pkgs.runCommand "secure-enclave-key-packaged-e2e" { } ''
+            ${pkgs.lib.getExe pkgs.nushell} ${./../tests/e2e.nu} ${./..} --package ${package}/bin/secure-enclave-key
             touch "$out"
           '';
 
@@ -159,14 +175,24 @@
             assert pkgs.lib.hasInfix "-git-${pkgs.git.version}/bin/git config --global gpg.format ssh"
               darwin-config.system.activationScripts.postActivation.text;
             assert !pkgs.lib.hasInfix "/usr/bin/git" darwin-config.system.activationScripts.postActivation.text;
-            pkgs.runCommand "nix-secure-enclave-key-darwin-module-config" { } "touch $out";
+            pkgs.runCommand "secure-enclave-key-darwin-module-config" { } "touch $out";
+
+          checks.short-alias = pkgs.runCommand "secure-enclave-key-short-alias" { } ''
+            ${package}/bin/sek --help | grep -q "USAGE: sek"
+            touch "$out"
+          '';
+
+          checks.renamed-option-accepted =
+            assert pkgs.lib.hasInfix "IdentityFile ~/.ssh/id_old"
+              renamed-option-config.programs.ssh.extraConfig;
+            pkgs.runCommand "secure-enclave-key-renamed-option-accepted" { } "touch $out";
 
           checks.legacy-config-rejected =
             assert !legacy-config-evaluation.success;
-            pkgs.runCommand "nix-secure-enclave-key-legacy-config-rejected" { } "touch $out";
+            pkgs.runCommand "secure-enclave-key-legacy-config-rejected" { } "touch $out";
 
           checks.renovate-config =
-            pkgs.runCommand "nix-secure-enclave-key-renovate-config"
+            pkgs.runCommand "secure-enclave-key-renovate-config"
               {
                 nativeBuildInputs = [ pkgs.renovate ];
               }

@@ -1,13 +1,21 @@
-# nix-secure-enclave-key
+# secure-enclave-key
 
 > macOS-only, Nix-first tooling for Secure Enclave-backed SSH authentication
 > and Git SSH signing.
 
-`nix-secure-enclave-key` manages macOS CryptoTokenKit identities backed by the
+`secure-enclave-key` manages macOS CryptoTokenKit identities backed by the
 Secure Enclave and exposes them as SSH authentication and Git SSH signing keys. The
 private key never leaves the Secure Enclave. The repository contains only the
 Swift CLI, Nix integration, and configuration examples; it does not contain a
 private key or an exported identity.
+
+The CLI is also installed as `sek`, a short alias for typing it by hand.
+
+> [!NOTE]
+> This project was called `nix-secure-enclave-key` until v0.4.0. The
+> `programs.nix-secure-enclave-key` options still work with a deprecation
+> warning, and default CryptoTokenKit labels keep the old name, so existing
+> identities are found without changes.
 
 The project is inspired by [Secretive](https://github.com/maxgoedjen/secretive)
 and its Secure Enclave-backed SSH workflow. It talks to macOS CryptoTokenKit and
@@ -39,7 +47,7 @@ workflows, especially coding agents, was awkward. When the Mac was asleep, a
 coding agent could not complete a signing request, which was especially
 frustrating for an otherwise declarative and automated workflow.
 
-`nix-secure-enclave-key` keeps the Secure Enclave protection while making the
+`secure-enclave-key` keeps the Secure Enclave protection while making the
 identity, SSH stub/reference, Git signing, and GitHub registration workflows available as
 an explicit CLI and Nix configuration. Secretive remains an inspiration, not a
 runtime dependency, and this project never reuses or deletes its identities.
@@ -47,7 +55,7 @@ runtime dependency, and this project never reuses or deletes its identities.
 ## Requirements
 
 - macOS for `sc_auth`, Secure Enclave operations, and Apple’s SSH provider
-- Nix on macOS for the packaged `nix-secure-enclave-key` binary
+- Nix on macOS for the packaged `secure-enclave-key` binary
 - `gh` is only needed for GitHub registration; the Nix modules add it
   automatically when opt-in registration is enabled
 
@@ -60,17 +68,17 @@ Install the package with Nix, then perform the first identity creation as the
 logged-in user on the Mac:
 
 ```text
-nix profile install github:x-ryoppippi/nix-secure-enclave-key
-nix-secure-enclave-key doctor
-nix-secure-enclave-key setup
-nix-secure-enclave-key pub
+nix profile install github:x-ryoppippi/secure-enclave-key
+secure-enclave-key doctor
+secure-enclave-key setup
+secure-enclave-key pub
 ```
 
 For a one-off invocation without installing the package, pass the command to
 `nix run`:
 
 ```text
-nix run github:x-ryoppippi/nix-secure-enclave-key -- doctor
+nix run github:x-ryoppippi/secure-enclave-key -- doctor
 ```
 
 The defaults are:
@@ -94,7 +102,7 @@ the identity with the requested label even when several exist. The stub holds
 only the public key and a key handle; the Secure Enclave private key is never
 written to disk.
 
-`nix-secure-enclave-key-git-sign` is a drop-in `gpg.ssh.program`. For
+`secure-enclave-key-git-sign` is a drop-in `gpg.ssh.program`. For
 `ssh-keygen -Y sign` with a key file that belongs to a Secure Enclave identity,
 it asks the Secure Enclave for the signature directly and writes a standard SSH
 signature; every other invocation, including verification, is passed to
@@ -115,7 +123,7 @@ Host *
 
 git config --global gpg.format ssh
 git config --global user.signingkey ~/.ssh/id_enclave_key
-git config --global gpg.ssh.program "$(command -v nix-secure-enclave-key-git-sign)"
+git config --global gpg.ssh.program "$(command -v secure-enclave-key-git-sign)"
 ```
 
 ## SSH login
@@ -129,11 +137,11 @@ Create an identity dedicated to interactive SSH login and request biometric
 protection when it is created:
 
 ```text
-nix-secure-enclave-key setup \
+secure-enclave-key setup \
   --key-file ~/.ssh/id_enclave_login \
   --label nix-secure-enclave-key-login \
   --protection bio
-nix-secure-enclave-key pub --key-file ~/.ssh/id_enclave_login
+secure-enclave-key pub --key-file ~/.ssh/id_enclave_login
 ```
 
 Add the line printed by `pub` to the remote account's
@@ -168,17 +176,17 @@ Create one identity for unattended Git signing and another for an interactive
 server connection. Each identity needs its own label and SSH stub/reference:
 
 ```text
-nix-secure-enclave-key setup \
+secure-enclave-key setup \
   --key-file ~/.ssh/id_git_signing \
   --label git-signing-nix-secure-enclave-key \
   --protection none
-nix-secure-enclave-key setup \
+secure-enclave-key setup \
   --key-file ~/.ssh/id_remote_server_x \
   --label remote-server-x-ssh-login-key-nix-secure-enclave-key \
   --protection bio
 
-nix-secure-enclave-key pub --key-file ~/.ssh/id_git_signing
-nix-secure-enclave-key pub --key-file ~/.ssh/id_remote_server_x
+secure-enclave-key pub --key-file ~/.ssh/id_git_signing
+secure-enclave-key pub --key-file ~/.ssh/id_remote_server_x
 ```
 
 Point Git at the signing stub/reference and the SSH client at the server
@@ -210,9 +218,9 @@ Secure Enclave private key is exported.
 Register the same public key for one or both purposes:
 
 ```text
-nix-secure-enclave-key github add --type signing
-nix-secure-enclave-key github add --type authentication
-nix-secure-enclave-key github add --type both
+secure-enclave-key github add --type signing
+secure-enclave-key github add --type authentication
+secure-enclave-key github add --type both
 ```
 
 Before calling `gh ssh-key add`, the CLI compares the key algorithm and base64
@@ -246,9 +254,9 @@ manual execution.
 When `--title` is omitted, the CLI generates a machine-specific title from the
 identity prefix, macOS `LocalHostName`, and the first part of the public-key
 fingerprint. The default identity is titled like
-`nix-secure-enclave-key-macbook-pro-j1lHgxmxJT5g`; a named Nix identity such as
+`secure-enclave-key-macbook-pro-j1lHgxmxJT5g`; a named Nix identity such as
 `git-signing` is titled like
-`git-signing-macbook-pro-j1lHgxmxJT5g-nix-secure-enclave-key`. This keeps shared
+`git-signing-macbook-pro-j1lHgxmxJT5g-secure-enclave-key`. This keeps shared
 dotfiles readable when multiple Macs register different keys. Set `--title` or
 `github.title` when a fixed title is required.
 
@@ -272,8 +280,8 @@ nix.settings = {
 
 The modules install this flake's `packages.<system>.default` by default. The
 cache only has that build, so it misses when you set
-`inputs.nix-secure-enclave-key.inputs.nixpkgs.follows`, because the package is
-then built against your nixpkgs. Set `programs.nix-secure-enclave-key.package`
+`inputs.secure-enclave-key.inputs.nixpkgs.follows`, because the package is
+then built against your nixpkgs. Set `programs.secure-enclave-key.package`
 to install a different build.
 
 ## With nix-darwin
@@ -290,14 +298,14 @@ Set `system.primaryUser`, then configure the module in the system configuration:
 
 ```nix
 {
-  inputs.nix-secure-enclave-key.url = "github:x-ryoppippi/nix-secure-enclave-key";
+  inputs.secure-enclave-key.url = "github:x-ryoppippi/secure-enclave-key";
 
   modules = [
-    inputs.nix-secure-enclave-key.darwinModules.default
+    inputs.secure-enclave-key.darwinModules.default
     ({ ... }: {
       system.primaryUser = "your-macOS-user";
 
-      programs.nix-secure-enclave-key = {
+      programs.secure-enclave-key = {
         enable = true; # Install the package and configure SSH/Git integration.
         identities = {
           git-signing = {
@@ -334,7 +342,7 @@ Use a named attribute set for Secure Enclave identities. This is also the
 required form when only one identity is configured. When Git signing and SSH
 login should use different identities, add another attribute. Attribute names
 are arbitrary. If `label` is omitted, the module derives it as
-`<attribute-name>-nix-secure-enclave-key`.
+`<attribute-name>-secure-enclave-key`.
 The former top-level `keyFile`, `label`, `protection`, `autoEnsure`, and
 `github` options are not accepted; move them under a named identity and set
 `signingIdentity` explicitly.
@@ -344,7 +352,7 @@ fingerprint.
 
 ```nix
 {
-  programs.nix-secure-enclave-key = {
+  programs.secure-enclave-key = {
     enable = true; # Install the package and configure SSH/Git integration.
     identities = {
       git-signing = {
@@ -387,13 +395,13 @@ standalone Home Manager module.
 <summary>Use standalone Home Manager instead of nix-darwin</summary>
 
 Home Manager is optional. Import its module and use the same
-`programs.nix-secure-enclave-key` options:
+`programs.secure-enclave-key` options:
 
 ```nix
 {
-  imports = [ inputs.nix-secure-enclave-key.homeManagerModules.default ];
+  imports = [ inputs.secure-enclave-key.homeManagerModules.default ];
 
-  programs.nix-secure-enclave-key = {
+  programs.secure-enclave-key = {
     enable = true; # Install the package and configure SSH/Git integration.
     identities = {
       git-signing = {
@@ -432,9 +440,9 @@ where it is imported through nix-darwin's Home Manager integration.
 The CTK identity can also be used outside SSH:
 
 ```text
-nix-secure-enclave-key identity list
-nix-secure-enclave-key ctk csr <public-key-hash> <output-file>
-nix-secure-enclave-key ctk import-certificate <certificate-file>
+secure-enclave-key identity list
+secure-enclave-key ctk csr <public-key-hash> <output-file>
+secure-enclave-key ctk import-certificate <certificate-file>
 ```
 
 These commands preserve the broader CryptoTokenKit identity model and do not
@@ -454,7 +462,7 @@ The options below apply to the commands shown above:
 | `--copy` | Flag; no value | Off | `pub` |
 | `--type` | `signing`, `authentication`, or `both` | `both` | `github add` |
 | `--title` | Any GitHub SSH key title | Generated from the identity prefix, machine name, and public-key fingerprint | `github add` |
-| `--title-prefix` | Any title prefix; normally an identity attribute name | `nix-secure-enclave-key` | `github add` |
+| `--title-prefix` | Any title prefix; normally an identity attribute name | `secure-enclave-key` | `github add` |
 | `--prompt-only` | Flag; no GitHub API or write is performed | Off | `github add` |
 
 `none` is the non-biometric mode. `bio` requests biometric protection for the
@@ -471,12 +479,12 @@ import-certificate` takes the certificate-file path to import.
 
 ## Secretive migration
 
-`nix-secure-enclave-key` does not reuse Secretive keys and does not remove
+`secure-enclave-key` does not reuse Secretive keys and does not remove
 Secretive identities automatically. Migrate deliberately:
 
 1. Keep the existing Secretive key available while creating a new
-   `nix-secure-enclave-key` identity.
-2. Run `nix-secure-enclave-key doctor` and `nix-secure-enclave-key pub` to verify
+   `secure-enclave-key` identity.
+2. Run `secure-enclave-key doctor` and `secure-enclave-key pub` to verify
    the new stub and public key.
 3. Add the new public key to GitHub as authentication and/or signing, then
    verify `ssh -T git@github.com` and a signed test commit.

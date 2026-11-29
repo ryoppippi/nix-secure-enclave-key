@@ -1,14 +1,27 @@
 { lib, pkgs, ... }:
 
 {
-  options.programs.nix-secure-enclave-key = {
-    enable = lib.mkEnableOption "nix-secure-enclave-key";
+  imports = [
+    (lib.mkRenamedOptionModule
+      [ "programs" "nix-secure-enclave-key" ]
+      [ "programs" "secure-enclave-key" ]
+    )
+  ];
+
+  options.programs.secure-enclave-key = {
+    enable = lib.mkEnableOption "secure-enclave-key";
 
     package = lib.mkOption {
       type = lib.types.package;
       default = pkgs.callPackage ../package.nix { };
       defaultText = lib.literalMD "this flake's `packages.<system>.default` when the module comes from the flake";
-      description = "The nix-secure-enclave-key package to install and to call from activation and Git.";
+      description = "The secure-enclave-key package to install and to call from activation and Git.";
+    };
+
+    shortAlias = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Install `sek` as a short alias of `secure-enclave-key`. Disabling it rebuilds the package, which the binary cache does not hold.";
     };
 
     identities = lib.mkOption {

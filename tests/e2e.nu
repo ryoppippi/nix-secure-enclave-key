@@ -21,7 +21,7 @@ def output [root: string, package: string, arguments: list<string>]: nothing -> 
     let result = run-package $root $package $arguments
     if $result.exit_code != 0 {
         error make {
-            msg: $"nix-secure-enclave-key ($arguments | str join ' ') failed: ($result.stderr)"
+            msg: $"secure-enclave-key ($arguments | str join ' ') failed: ($result.stderr)"
         }
     }
     $result.stdout
@@ -62,7 +62,7 @@ def main [root: string, --package: string = ""] {
     require ($prompt | str contains "--type authentication") "GitHub prompt is missing authentication registration"
     require ($prompt | str contains (short-fingerprint $"($fixture).pub")) "GitHub prompt title is missing the public-key fingerprint"
     require ($prompt | str contains (local-machine-name)) "GitHub prompt title is missing the macOS machine name"
-    require (not ($prompt | str contains "--title 'nix-secure-enclave-key'")) "GitHub prompt still uses the static default title"
+    require (not ($prompt | str contains "--title 'secure-enclave-key'")) "GitHub prompt still uses the static default title"
 
     let explicit = do $run [
         "github"
@@ -83,7 +83,7 @@ def main [root: string, --package: string = ""] {
         "--key-file" $fixture
     ]
     require ($prefixed | str contains "git-signing-") "GitHub prompt does not include the title prefix"
-    require ($prefixed | str contains "-nix-secure-enclave-key'") "GitHub prompt does not include the package title suffix"
+    require ($prefixed | str contains "-secure-enclave-key'") "GitHub prompt does not include the package title suffix"
 
     let doctor = do $run ["doctor" "--key-file" $fixture]
     require ($doctor | str contains "SecurityKeyProvider") "doctor did not inspect the SSH provider"

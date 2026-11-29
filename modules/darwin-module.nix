@@ -6,8 +6,8 @@
 }:
 
 let
-  cfg = config.programs.nix-secure-enclave-key;
-  inherit (cfg) package;
+  cfg = config.programs.secure-enclave-key;
+  package = if cfg.shortAlias then cfg.package else cfg.package.override { shortAlias = false; };
   primaryUser = config.system.primaryUser;
   primaryUserHome = lib.optionalString (primaryUser != null) config.system.primaryUserHome;
   resolve-key-file =
@@ -19,6 +19,7 @@ let
   identities = lib.mapAttrsToList (
     name: identity:
     let
+      # Keep the old name: identities created before the rename carry this label.
       label = if identity.label == null then "${name}-nix-secure-enclave-key" else identity.label;
       title-prefix = name;
     in
@@ -38,7 +39,7 @@ let
   ensure-commands = lib.concatMapStringsSep "\n" (
     identity:
     lib.optionalString identity.autoEnsure ''
-      ${run-as-primary-user "${package}/bin/nix-secure-enclave-key"} identity ensure \
+      ${run-as-primary-user "${package}/bin/secure-enclave-key"} identity ensure \
         --key-file ${lib.escapeShellArg identity.resolvedKeyFile} \
         --label ${lib.escapeShellArg identity.label} \
         --protection ${lib.escapeShellArg identity.protection}
@@ -56,7 +57,7 @@ let
     lib.optionalString identity.github.autoAdd ''
       ${run-as-primary-user "/usr/bin/env"} \
         ${lib.escapeShellArg "PATH=${pkgs.gh}/bin:/usr/bin:/bin:/usr/sbin:/sbin"} \
-        ${package}/bin/nix-secure-enclave-key github add \
+        ${package}/bin/secure-enclave-key github add \
           --key-file ${lib.escapeShellArg identity.resolvedKeyFile} \
           --type ${lib.escapeShellArg identity.github.type} \
           ${github-title-argument}
@@ -78,7 +79,7 @@ let
     ${lib.optionalString (signing-identity != null) ''
       ${run-as-primary-user git} config --global gpg.format ssh
       ${run-as-primary-user git} config --global user.signingkey ${lib.escapeShellArg signing-key-file}
-      ${run-as-primary-user git} config --global gpg.ssh.program ${lib.escapeShellArg "${package}/bin/nix-secure-enclave-key-git-sign"}
+      ${run-as-primary-user git} config --global gpg.ssh.program ${lib.escapeShellArg "${package}/bin/secure-enclave-key-git-sign"}
       ${run-as-primary-user git} config --global commit.gpgsign ${
         if cfg.signByDefault then "true" else "false"
       }
@@ -97,19 +98,19 @@ in
     assertions = [
       {
         assertion = cfg.identities != { };
-        message = "programs.nix-secure-enclave-key.identities must contain at least one identity.";
+        message = "programs.secure-enclave-key.identities must contain at least one identity.";
       }
       {
         assertion = cfg.signingIdentity != null;
-        message = "programs.nix-secure-enclave-key.signingIdentity must be set.";
+        message = "programs.secure-enclave-key.signingIdentity must be set.";
       }
       {
         assertion = signing-identity != null;
-        message = "programs.nix-secure-enclave-key.signingIdentity must name one of the configured identities.";
+        message = "programs.secure-enclave-key.signingIdentity must name one of the configured identities.";
       }
     ];
 
-    system.requiresPrimaryUser = [ "programs.nix-secure-enclave-key" ];
+    system.requiresPrimaryUser = [ "programs.secure-enclave-key" ];
 
     environment.systemPackages = lib.mkAfter ([ package ] ++ lib.optional has-github-auto-add pkgs.gh);
 
