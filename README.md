@@ -466,14 +466,17 @@ normal SSH file permissions.
 
 ## Development
 
-The CLI is a dependency-free Swift package. With the Xcode toolchain:
+The CLI is a dependency-free Swift package. The `justfile` holds the commands
+CI runs; `just` lists them:
 
 ```text
-swift build
-swift test
+just test       # swift test with the Xcode toolchain
+just nix-build  # build the package with nixpkgs' Swift compiler
+just fmt        # format the repository
+just check      # flake and nix-darwin module checks
+just e2e        # packaged CLI end-to-end tests
 ```
 
-`nix build` compiles the same sources with nixpkgs' Swift compiler.
 `dev/` holds the formatter, flake checks, and development shell.
 
 ## GitHub Sponsors

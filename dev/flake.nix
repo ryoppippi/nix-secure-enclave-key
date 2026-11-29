@@ -208,6 +208,7 @@
             inherit (config.pre-commit) shellHook;
             packages = [
               config.treefmt.build.wrapper
+              pkgs.just
               pkgs.nixd
               pkgs.shellcheck
               pkgs.typos

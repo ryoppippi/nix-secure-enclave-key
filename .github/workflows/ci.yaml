@@ -25,8 +25,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
-      - name: Check Nix formatting
-        run: cd dev && nix fmt -- --fail-on-change
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
+      - name: Check formatting
+        run: just fmt-check
 
   whitespace:
     name: Check whitespace
@@ -50,8 +52,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Run Swift tests
-        run: swift test
+        run: just test
 
   flake-check:
     name: Check flake and nix-darwin module
@@ -62,8 +67,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Run flake checks
-        run: cd dev && nix flake check -L
+        run: just check
 
   e2e:
     name: Run packaged macOS E2E
@@ -74,8 +81,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Run packaged macOS E2E
-        run: ./tests/e2e.sh .
+        run: just e2e
 
   secure-enclave-e2e:
     name: Try Secure Enclave E2E
@@ -87,8 +96,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Try Secure Enclave E2E
-        run: ./tests/e2e-secure-enclave.sh .
+        run: just e2e-secure-enclave
 
   build:
     name: Build package
@@ -100,5 +111,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Build package
-        run: nix build .#default --no-link --print-build-logs
+        run: just nix-build
