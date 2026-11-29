@@ -9,7 +9,8 @@ struct SecureEnclaveKeyCommand: ParsableCommand {
     commandName: URL(fileURLWithPath: CommandLine.arguments.first ?? "secure-enclave-key").lastPathComponent,
     abstract: "Secure Enclave-backed SSH and Git signing helper for macOS.",
     subcommands: [
-      Setup.self, IdentityCommands.self, SSHCommands.self, Pub.self, CTK.self, GitHubCommands.self, Doctor.self,
+      Setup.self, Apply.self, IdentityCommands.self, SSHCommands.self, Pub.self, CTK.self, GitHubCommands.self,
+      Doctor.self,
     ]
   )
 }
@@ -22,6 +23,7 @@ struct KeyFileOptions: ParsableArguments {
 }
 
 extension Protection: ExpressibleByArgument {}
+extension GitHubKeyKind: ExpressibleByArgument {}
 
 struct EnsureOptions: ParsableArguments {
   @OptionGroup var keyFile: KeyFileOptions
@@ -34,7 +36,10 @@ struct EnsureOptions: ParsableArguments {
   var protection = Protection.none
 
   func run() throws {
-    let result = try IdentityManager.ensure(keyFile: keyFile.keyFile, label: label, protection: protection)
+    Self.report(try IdentityManager.ensure(keyFile: keyFile.keyFile, label: label, protection: protection))
+  }
+
+  static func report(_ result: EnsureResult) {
     print(
       result.identityCreated
         ? "Created Secure Enclave identity '\(result.label)'" : "Secure Enclave identity already exists")
@@ -157,26 +162,12 @@ struct GitHubCommands: ParsableCommand {
     subcommands: [Add.self]
   )
 
-  enum KeyTypes: String, CaseIterable, ExpressibleByArgument {
-    case both
-    case signing
-    case authentication
-
-    var types: [GitHubKeyType] {
-      switch self {
-      case .both: [.signing, .authentication]
-      case .signing: [.signing]
-      case .authentication: [.authentication]
-      }
-    }
-  }
-
   struct Add: ParsableCommand {
     static let configuration = CommandConfiguration(
       abstract: "Register the public key with GitHub without exposing the Secure Enclave secret.")
 
     @Option(help: "GitHub key kind.")
-    var type = KeyTypes.both
+    var type = GitHubKeyKind.both
 
     @Option(
       help: "Explicit title for a newly registered GitHub key; an identity-specific title is generated when omitted.")

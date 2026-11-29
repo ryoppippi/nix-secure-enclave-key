@@ -144,3 +144,55 @@ func signatureVerifiesWithSSHKeygen(hashAlgorithm: SSHSignature.HashAlgorithm) t
 @Test func shellQuoteEscapesSingleQuotes() {
   #expect(GitHub.shellQuote("it's") == #"'it'\''s'"#)
 }
+
+@Test func configAppliesDefaults() throws {
+  let config = try Config.parse(
+    Data(#"{"identities": {"personal": {"keyFile": "~/.ssh/id_personal"}}, "signingIdentity": "personal"}"#.utf8))
+  #expect(config.signByDefault)
+  let personal = try #require(config.namedIdentities.first)
+  #expect(personal.label == "personal-nix-secure-enclave-key")
+  #expect(personal.identity.protection == .none)
+  #expect(personal.identity.autoEnsure)
+  #expect(!personal.identity.github.autoAdd)
+  #expect(personal.identity.github.type == .both)
+}
+
+@Test(arguments: [
+  (
+    #"{"identities": {"a": {"keyFile": "k"}}, "signingIdentity": "a", "signbydefault": false}"#,
+    "unknown key 'signbydefault'"
+  ),
+  (
+    #"{"identities": {"a": {"keyFile": "k", "github": {"autoadd": true}}}, "signingIdentity": "a"}"#,
+    "unknown key 'autoadd' in identities.a.github"
+  ),
+  (#"{"identities": {"a": {"keyFile": "k"}}, "signingIdentity": "b"}"#, "signingIdentity 'b'"),
+  (#"{"identities": {}, "signingIdentity": "a"}"#, "at least one identity"),
+  (#"{"identities": {"a": {}}, "signingIdentity": "a"}"#, "missing required key 'keyFile'"),
+  (#"{"identities": {"a": {"keyFile": "k", "protection": "fingerprint"}}, "signingIdentity": "a"}"#, "protection"),
+])
+func configRejectsInvalidInput(json: String, message: String) throws {
+  let error = #expect(throws: SecureEnclaveKeyError.self) { try Config.parse(Data(json.utf8)) }
+  #expect(error?.description.contains(message) == true, "\(String(describing: error))")
+}
+
+@Test func configSchemaListsEveryKey() throws {
+  let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(
+    "../../config-schema.json")
+  let schema = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+  func keys(_ object: Any?) -> Set<String> {
+    Set(((object as? [String: Any])?["properties"] as? [String: Any])?.keys ?? [:].keys)
+  }
+  let identity = (schema["$defs"] as? [String: Any])?["identity"]
+  let github = ((identity as? [String: Any])?["properties"] as? [String: Any])?["github"]
+  #expect(keys(schema) == ["$schema", "identities", "signingIdentity", "signByDefault"])
+  #expect(keys(identity) == ["keyFile", "label", "protection", "autoEnsure", "github"])
+  #expect(keys(github) == ["autoAdd", "type", "title"])
+}
+
+@Test func sshIncludeGoesFirstOnce() throws {
+  let updated = try #require(SSHConfig.addingInclude(to: "Host example\n  User me\n"))
+  #expect(updated.hasPrefix("Include config.d/secure-enclave-key\n"))
+  #expect(SSHConfig.addingInclude(to: updated) == nil)
+  #expect(SSHConfig.addingInclude(to: "include   config.d/secure-enclave-key\n") == nil)
+}

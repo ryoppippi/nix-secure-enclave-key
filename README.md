@@ -69,24 +69,43 @@ also works without Nix:
 
 ```text
 brew install x-ryoppippi/tap/secure-enclave-key
-secure-enclave-key setup
 ```
 
-Without the Nix modules, configure SSH and Git yourself:
+Describe the identities in `~/.config/secure-enclave-key/config.json`
+(`$XDG_CONFIG_HOME` is honored). The keys mirror the Nix module's options, and
+[`config-schema.json`](config-schema.json) gives editors completion and
+validation:
 
-```sshconfig
-# ~/.ssh/config
-Host *
-  SecurityKeyProvider /usr/lib/ssh-keychain.dylib
-  IdentityFile ~/.ssh/id_enclave_key
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/x-ryoppippi/secure-enclave-key/main/config-schema.json",
+  "identities": {
+    "personal": {
+      "keyFile": "~/.ssh/id_enclave_key",
+      "label": "nix-secure-enclave-key",
+      "github": { "autoAdd": true }
+    }
+  },
+  "signingIdentity": "personal"
+}
 ```
+
+Then apply it:
 
 ```text
-git config --global gpg.format ssh
-git config --global user.signingkey ~/.ssh/id_enclave_key
-git config --global gpg.ssh.program "$(brew --prefix)/bin/secure-enclave-key-git-sign"
-git config --global commit.gpgsign true
+secure-enclave-key apply --dry-run
+secure-enclave-key apply
 ```
+
+`apply` is idempotent. It creates each missing identity and SSH stub, writes
+every identity to `~/.ssh/config.d/secure-enclave-key`, adds
+`Include config.d/secure-enclave-key` to the top of `~/.ssh/config`, sets the
+global Git signing configuration, and registers keys with GitHub where
+`github.autoAdd` is set. When `~/.ssh/config` is a symlink, for example one
+managed by Home Manager, it leaves the file alone and prints the Include line to
+add. Unknown keys are rejected rather than ignored. `label` above keeps the
+`setup` default; omitted, it is derived as `<name>-nix-secure-enclave-key`, as
+in the Nix modules.
 
 ## Without nix-darwin
 
@@ -490,6 +509,8 @@ The options below apply to the commands shown above:
 | `--title` | Any GitHub SSH key title | Generated from the identity prefix, machine name, and public-key fingerprint | `github add` |
 | `--title-prefix` | Any title prefix; normally an identity attribute name | `secure-enclave-key` | `github add` |
 | `--prompt-only` | Flag; no GitHub API or write is performed | Off | `github add` |
+| `--config` | Path to an `apply` config file | `~/.config/secure-enclave-key/config.json` | `apply` |
+| `--dry-run` | Flag; prints the changes without making them | Off | `apply` |
 
 `none` is the non-biometric mode. `bio` requests biometric protection for the
 Secure Enclave identity and may require Touch ID when the identity is created or

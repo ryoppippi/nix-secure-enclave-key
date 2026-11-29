@@ -150,10 +150,12 @@
             };
           };
 
-          checks.packaged-e2e = pkgs.runCommand "secure-enclave-key-packaged-e2e" { } ''
-            ${pkgs.lib.getExe pkgs.nushell} ${./../tests/e2e.nu} ${./..} --package ${package}/bin/secure-enclave-key
-            touch "$out"
-          '';
+          checks.packaged-e2e =
+            pkgs.runCommand "secure-enclave-key-packaged-e2e" { nativeBuildInputs = [ pkgs.git ]; }
+              ''
+                ${pkgs.lib.getExe pkgs.nushell} ${./../tests/e2e.nu} ${./..} --package ${package}/bin/secure-enclave-key
+                touch "$out"
+              '';
 
           checks.darwin-module = darwin-system.config.system.build.toplevel;
 

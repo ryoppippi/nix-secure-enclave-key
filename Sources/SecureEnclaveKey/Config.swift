@@ -1,0 +1,194 @@
+import Foundation
+
+/// The `apply` configuration, mirroring the Nix module's `programs.secure-enclave-key` options.
+public struct Config: Decodable, Sendable, Equatable {
+  public struct GitHubSettings: Decodable, Sendable, Equatable {
+    public var autoAdd = false
+    public var type = GitHubKeyKind.both
+    public var title: String?
+
+    public init() {}
+
+    public init(from decoder: Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      autoAdd = try container.decodeIfPresent(Bool.self, forKey: .autoAdd) ?? false
+      type = try container.decodeIfPresent(GitHubKeyKind.self, forKey: .type) ?? .both
+      title = try container.decodeIfPresent(String.self, forKey: .title)
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+      case autoAdd, type, title
+    }
+  }
+
+  public struct Identity: Decodable, Sendable, Equatable {
+    public var keyFile: String
+    public var label: String?
+    public var protection = Protection.none
+    public var autoEnsure = true
+    public var github = GitHubSettings()
+
+    public init(from decoder: Decoder) throws {
+      let container = try decoder.container(keyedBy: CodingKeys.self)
+      keyFile = try container.decode(String.self, forKey: .keyFile)
+      label = try container.decodeIfPresent(String.self, forKey: .label)
+      protection = try container.decodeIfPresent(Protection.self, forKey: .protection) ?? .none
+      autoEnsure = try container.decodeIfPresent(Bool.self, forKey: .autoEnsure) ?? true
+      github = try container.decodeIfPresent(GitHubSettings.self, forKey: .github) ?? GitHubSettings()
+    }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+      case keyFile, label, protection, autoEnsure, github
+    }
+  }
+
+  public struct NamedIdentity: Sendable, Equatable {
+    public let name: String
+    public let identity: Identity
+
+    /// Keep the old suffix: identities created before the rename carry it.
+    public var label: String { identity.label ?? "\(name)-nix-secure-enclave-key" }
+    public var paths: KeyPaths { KeyPaths(identity.keyFile) }
+  }
+
+  public var identities: [String: Identity]
+  public var signingIdentity: String
+  public var signByDefault = true
+
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    identities = try container.decode([String: Identity].self, forKey: .identities)
+    signingIdentity = try container.decode(String.self, forKey: .signingIdentity)
+    signByDefault = try container.decodeIfPresent(Bool.self, forKey: .signByDefault) ?? true
+  }
+
+  enum CodingKeys: String, CodingKey, CaseIterable {
+    case schema = "$schema"
+    case identities, signingIdentity, signByDefault
+  }
+
+  /// Identities sorted by name, so every run acts and writes in the same order.
+  public var namedIdentities: [NamedIdentity] {
+    identities.keys.sorted().map { NamedIdentity(name: $0, identity: identities[$0]!) }
+  }
+
+  public var signing: NamedIdentity {
+    NamedIdentity(name: signingIdentity, identity: identities[signingIdentity]!)
+  }
+
+  public static func defaultPath(environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
+    let base =
+      environment["XDG_CONFIG_HOME"].flatMap { $0.isEmpty ? nil : $0 }
+      ?? Home.expand("~/.config")
+    return "\(base)/secure-enclave-key/config.json"
+  }
+
+  public static func load(path: String) throws -> Config {
+    let resolved = Home.expand(path)
+    guard let data = FileManager.default.contents(atPath: resolved) else {
+      throw SecureEnclaveKeyError("config not found: \(resolved)")
+    }
+    return try parse(data, source: resolved)
+  }
+
+  public static func parse(_ data: Data, source: String = "config") throws -> Config {
+    let object: Any
+    do {
+      object = try JSONSerialization.jsonObject(with: data)
+    } catch {
+      throw SecureEnclaveKeyError("\(source) is not valid JSON: \(error.localizedDescription)")
+    }
+    try rejectUnknownKeys(object, source: source)
+
+    let config: Config
+    do {
+      config = try JSONDecoder().decode(Config.self, from: data)
+    } catch let error as DecodingError {
+      throw SecureEnclaveKeyError("\(source): \(describe(error))")
+    }
+    guard !config.identities.isEmpty else {
+      throw SecureEnclaveKeyError("\(source): identities must contain at least one identity")
+    }
+    guard config.identities[config.signingIdentity] != nil else {
+      throw SecureEnclaveKeyError(
+        "\(source): signingIdentity '\(config.signingIdentity)' must name one of the configured identities")
+    }
+    return config
+  }
+
+  /// JSONDecoder ignores unknown keys, which would let a misspelt option silently fall back to its default.
+  static func rejectUnknownKeys(_ object: Any, source: String) throws {
+    func check(_ value: Any, _ allowed: [String], _ path: String) throws -> [String: Any] {
+      guard let dictionary = value as? [String: Any] else {
+        throw SecureEnclaveKeyError("\(source): \(path) must be an object")
+      }
+      if let unknown = dictionary.keys.sorted().first(where: { !allowed.contains($0) }) {
+        throw SecureEnclaveKeyError("\(source): unknown key '\(unknown)' in \(path)")
+      }
+      return dictionary
+    }
+    let root = try check(object, CodingKeys.allCases.map(\.rawValue), "the top level")
+    guard let identities = root["identities"] as? [String: Any] else {
+      return
+    }
+    for (name, identity) in identities {
+      let fields = try check(identity, Identity.CodingKeys.allCases.map(\.rawValue), "identities.\(name)")
+      if let github = fields["github"] {
+        _ = try check(github, GitHubSettings.CodingKeys.allCases.map(\.rawValue), "identities.\(name).github")
+      }
+    }
+  }
+
+  static func describe(_ error: DecodingError) -> String {
+    func path(_ context: DecodingError.Context) -> String {
+      context.codingPath.map(\.stringValue).joined(separator: ".")
+    }
+    switch error {
+    case .keyNotFound(let key, let context):
+      let parent = path(context)
+      return "missing required key '\(key.stringValue)'\(parent.isEmpty ? "" : " in \(parent)")"
+    case .typeMismatch(_, let context), .valueNotFound(_, let context), .dataCorrupted(let context):
+      return "\(path(context)): \(context.debugDescription)"
+    @unknown default:
+      return "\(error)"
+    }
+  }
+}
+
+public enum GitHubKeyKind: String, CaseIterable, Decodable, Sendable {
+  case both
+  case signing
+  case authentication
+
+  public var types: [GitHubKeyType] {
+    switch self {
+    case .both: [.signing, .authentication]
+    case .signing: [.signing]
+    case .authentication: [.authentication]
+    }
+  }
+}
+
+extension Protection: Decodable {}
+
+public enum SSHConfig {
+  public static let includeTarget = "config.d/secure-enclave-key"
+  public static let includeLine = "Include \(includeTarget)"
+
+  public static func snippet(identityFiles: [String]) -> String {
+    (["# Written by `secure-enclave-key apply`; edit the config file instead.", "Host *"]
+      + identityFiles.map { "  IdentityFile \($0)" }
+      + ["  SecurityKeyProvider \(SystemPath.securityKeyProvider)", ""])
+      .joined(separator: "\n")
+  }
+
+  /// Returns `config` with the Include line first, or nil when it already includes the snippet.
+  /// The line goes first because an Include after a `Host` line would only apply inside that block.
+  public static func addingInclude(to config: String) -> String? {
+    let present = config.split(whereSeparator: \.isNewline).contains { line in
+      let fields = line.split(whereSeparator: \.isWhitespace)
+      return fields.count == 2 && fields[0].lowercased() == "include" && fields[1] == includeTarget
+    }
+    return present ? nil : "\(includeLine)\n\n\(config)"
+  }
+}

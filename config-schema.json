@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/x-ryoppippi/secure-enclave-key/main/config-schema.json",
+  "title": "secure-enclave-key config",
+  "description": "Configuration read by `secure-enclave-key apply`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["identities", "signingIdentity"],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "JSON Schema reference for editor completion and validation."
+    },
+    "identities": {
+      "type": "object",
+      "description": "Named Secure Enclave identities. Every identity is added to the SSH configuration.",
+      "minProperties": 1,
+      "additionalProperties": { "$ref": "#/$defs/identity" }
+    },
+    "signingIdentity": {
+      "type": "string",
+      "description": "Name of the identity in `identities` to use for Git signing."
+    },
+    "signByDefault": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether Git commits and tags are SSH-signed by default."
+    }
+  },
+  "$defs": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["keyFile"],
+      "properties": {
+        "keyFile": {
+          "type": "string",
+          "description": "Path to the non-secret SSH stub; the public key is stored at `<keyFile>.pub`."
+        },
+        "label": {
+          "type": "string",
+          "description": "CryptoTokenKit label. Defaults to `<name>-nix-secure-enclave-key`."
+        },
+        "protection": {
+          "enum": ["none", "bio"],
+          "default": "none",
+          "description": "`none` suits unattended use; `bio` may require Touch ID."
+        },
+        "autoEnsure": {
+          "type": "boolean",
+          "default": true,
+          "description": "Create the identity and SSH stub when either is missing."
+        },
+        "github": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "autoAdd": {
+              "type": "boolean",
+              "default": false,
+              "description": "Register the public key with GitHub through `gh`."
+            },
+            "type": {
+              "enum": ["both", "signing", "authentication"],
+              "default": "both",
+              "description": "GitHub key purpose."
+            },
+            "title": {
+              "type": "string",
+              "description": "GitHub key title. Defaults to one built from the identity name, machine name, and fingerprint."
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -10,11 +10,7 @@ def require [condition: bool, message: string] {
 }
 
 def run-package [root: string, package: string, arguments: list<string>]: nothing -> record {
-    if ($package | is-empty) {
-        ^nix run $"($root)#default" "--" ...$arguments | complete
-    } else {
-        ^$package ...$arguments | complete
-    }
+    ^$package ...$arguments | complete
 }
 
 def output [root: string, package: string, arguments: list<string>]: nothing -> string {
@@ -43,7 +39,61 @@ def local-machine-name []: nothing -> string {
     | str replace --all "=" ""
 }
 
+# Applies a config in a throwaway HOME, so nothing touches the real SSH or Git config.
+def check-apply [root: string, package: string] {
+    let home = mktemp --directory
+    mkdir ($home | path join ".ssh")
+    "Host example\n  User me\n" | save ($home | path join ".ssh/config")
+    cp $"($root)/tests/fixtures-public-key.pub" $home
+    let config = $home | path join "config.json"
+    {
+        "$schema": "https://raw.githubusercontent.com/x-ryoppippi/secure-enclave-key/main/config-schema.json"
+        identities: {
+            work: {
+                keyFile: "~/fixtures-public-key"
+                autoEnsure: false
+                github: {autoAdd: true, type: "signing"}
+            }
+        }
+        signingIdentity: "work"
+        signByDefault: false
+    } | to json | save $config
+
+    with-env {HOME: $home, XDG_CONFIG_HOME: ($home | path join ".config")} {
+        let dry = output $root $package ["apply" "--dry-run" "--config" $config]
+        require ($dry | str contains "Would add 'Include config.d/secure-enclave-key'") "apply --dry-run did not plan the SSH Include"
+        require ($dry | str contains "--type signing --title 'work-") "apply --dry-run did not print the GitHub registration"
+        require (not ($home | path join ".ssh/config.d" | path exists)) "apply --dry-run wrote the SSH snippet"
+
+        output $root $package ["apply" "--config" $config] | ignore
+        let ssh_config = open --raw ($home | path join ".ssh/config")
+        require ($ssh_config | str starts-with "Include config.d/secure-enclave-key\n") "apply did not put the SSH Include first"
+        require ($ssh_config | str contains "Host example") "apply dropped the existing SSH config"
+        let snippet = open --raw ($home | path join ".ssh/config.d/secure-enclave-key")
+        require ($snippet | str contains "IdentityFile ~/fixtures-public-key") "apply did not write the identity to the SSH snippet"
+        require ((^git config --global --get gpg.format | str trim) == "ssh") "apply did not set gpg.format"
+        require ((^git config --global --get commit.gpgsign | str trim) == "false") "apply ignored signByDefault"
+        require ((^git config --global --get gpg.ssh.program | str trim | path basename) == "secure-enclave-key-git-sign") "apply did not point Git at the signer"
+
+        let again = output $root $package ["apply" "--config" $config]
+        require (not ($again | str contains "Added")) "a second apply changed the SSH config again"
+        require (not ($again | str contains "Set git config")) "a second apply changed the Git config again"
+    }
+
+    $"{\"identities\": {\"a\": {\"keyFile\": \"k\"}}, \"signingIdentity\": \"a\", \"signbydefault\": true}" | save --force $config
+    let invalid = run-package $root $package ["apply" "--dry-run" "--config" $config]
+    require (
+        $invalid.exit_code != 0 and ($invalid.stderr | str contains "unknown key 'signbydefault'")
+    ) "apply accepted a misspelt key"
+    rm --recursive $home
+}
+
 def main [root: string, --package: string = ""] {
+    let package = if ($package | is-empty) {
+        ^nix build $"($root)#default" --no-link --print-out-paths | str trim | path join "bin/secure-enclave-key"
+    } else {
+        $package
+    }
     let fixture = $root | path join "tests/fixtures-public-key"
     let run = {|arguments| output $root $package $arguments }
 
@@ -90,6 +140,8 @@ def main [root: string, --package: string = ""] {
 
     let invalid = run-package $root $package ["setup" "--protection" "fingerprint"]
     require ($invalid.exit_code != 0) "setup accepted an invalid protection mode"
+
+    check-apply $root $package
 
     print "Packaged macOS E2E tests passed"
 }
