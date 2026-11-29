@@ -15,8 +15,13 @@ public struct KeyPaths: Sendable {
     self.publicFile = self.keyFile + ".pub"
   }
 
-  public var keyExists: Bool { FileManager.default.fileExists(atPath: keyFile) }
-  public var publicExists: Bool { FileManager.default.fileExists(atPath: publicFile) }
+  public var keyExists: Bool { Self.exists(keyFile) }
+  public var publicExists: Bool { Self.exists(publicFile) }
+
+  /// Counts a dangling symlink as present, as the exclusive create in `write` does.
+  private static func exists(_ path: String) -> Bool {
+    (try? FileManager.default.attributesOfItem(atPath: path)) != nil
+  }
 
   public func requireCompletePair() throws {
     if keyExists != publicExists {
@@ -51,10 +56,20 @@ public struct KeyPaths: Sendable {
     }
   }
 
-  private func write(_ contents: String, to path: String, permissions: Int, written: inout [String]) throws {
-    try Data(contents.utf8).write(to: URL(fileURLWithPath: path), options: .withoutOverwriting)
+  /// Creates `path` exclusively and records it as soon as it exists, so a write
+  /// that fails afterwards is still rolled back and nothing else is replaced.
+  private func write(_ contents: String, to path: String, permissions: mode_t, written: inout [String]) throws {
+    let descriptor = open(path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, permissions)
+    guard descriptor >= 0 else {
+      throw SecureEnclaveKeyError("could not create \(path): \(String(cString: strerror(errno)))")
+    }
     written.append(path)
-    try FileManager.default.setAttributes([.posixPermissions: permissions], ofItemAtPath: path)
+    let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+    guard fchmod(descriptor, permissions) == 0 else {
+      throw SecureEnclaveKeyError("could not set permissions on \(path): \(String(cString: strerror(errno)))")
+    }
+    try handle.write(contentsOf: Data(contents.utf8))
+    try handle.close()
   }
 }
 
