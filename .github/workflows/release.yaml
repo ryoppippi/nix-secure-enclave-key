@@ -70,10 +70,17 @@ jobs:
       - uses: ./.github/actions/setup-nix
       - name: Install just
         run: nix profile install --inputs-from . nixpkgs#just
-      - name: Build arm64 binaries
-        run: just dist "$TAG"
-      - name: Attach the archive to the release
-        run: gh release upload "$TAG" "dist/nix-secure-enclave-key-$TAG-macos-arm64.tar.gz"
+      - name: Build and attach the arm64 archive
+        # On a rerun, reuse the published archive: a rebuild would not match the
+        # checksum of an asset that a formula may already point at.
+        run: |
+          archive="nix-secure-enclave-key-$TAG-macos-arm64.tar.gz"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$archive"; then
+            gh release download "$TAG" --pattern "$archive" --dir dist
+          else
+            just dist "$TAG"
+            gh release upload "$TAG" "dist/$archive"
+          fi
         env:
           GH_TOKEN: ${{ github.token }}
       - id: app-token
@@ -95,6 +102,10 @@ jobs:
           mkdir -p homebrew-tap/Formula
           just homebrew-formula "$TAG" > homebrew-tap/Formula/nix-secure-enclave-key.rb
           git -C homebrew-tap add Formula/nix-secure-enclave-key.rb
+          if git -C homebrew-tap diff --cached --quiet; then
+            echo "The tap already has this formula."
+            exit 0
+          fi
           git -C homebrew-tap -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -m "nix-secure-enclave-key $TAG"
           git -C homebrew-tap push
