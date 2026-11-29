@@ -196,3 +196,9 @@ func configRejectsInvalidInput(json: String, message: String) throws {
   #expect(SSHConfig.addingInclude(to: updated) == nil)
   #expect(SSHConfig.addingInclude(to: "include   config.d/secure-enclave-key\n") == nil)
 }
+
+@Test func sshSnippetQuotesPathsWithSpaces() {
+  let snippet = SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b"])
+  #expect(snippet.contains("  IdentityFile ~/.ssh/id_a\n"))
+  #expect(snippet.contains("  IdentityFile \"~/My Keys/id_b\"\n"))
+}

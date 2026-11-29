@@ -177,9 +177,14 @@ public enum SSHConfig {
 
   public static func snippet(identityFiles: [String]) -> String {
     (["# Written by `secure-enclave-key apply`; edit the config file instead.", "Host *"]
-      + identityFiles.map { "  IdentityFile \($0)" }
+      + identityFiles.map { "  IdentityFile \(quote($0))" }
       + ["  SecurityKeyProvider \(SystemPath.securityKeyProvider)", ""])
       .joined(separator: "\n")
+  }
+
+  /// ssh_config splits arguments on whitespace unless they are double-quoted.
+  static func quote(_ argument: String) -> String {
+    argument.contains(where: \.isWhitespace) ? "\"\(argument)\"" : argument
   }
 
   /// Returns `config` with the Include line first, or nil when it already includes the snippet.
