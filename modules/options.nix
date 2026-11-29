@@ -1,8 +1,15 @@
-{ lib, ... }:
+{ lib, pkgs, ... }:
 
 {
   options.programs.nix-secure-enclave-key = {
     enable = lib.mkEnableOption "nix-secure-enclave-key";
+
+    package = lib.mkOption {
+      type = lib.types.package;
+      default = pkgs.callPackage ../package.nix { };
+      defaultText = lib.literalMD "this flake's `packages.<system>.default` when the module comes from the flake";
+      description = "The nix-secure-enclave-key package to install and to call from activation and Git.";
+    };
 
     identities = lib.mkOption {
       type = lib.types.attrsOf (

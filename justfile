@@ -37,3 +37,7 @@ e2e:
 # Create real Secure Enclave identities and sign with them.
 e2e-secure-enclave:
     ./tests/e2e-secure-enclave.nu .
+
+# Push the package built from this flake's lock to the binary cache.
+cache-push:
+    nix build .#default --no-link --print-out-paths | nix run --inputs-from . nixpkgs#cachix -- push ryoppippi
