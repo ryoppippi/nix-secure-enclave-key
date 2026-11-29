@@ -101,12 +101,13 @@ in
         message = "programs.secure-enclave-key.identities must contain at least one identity.";
       }
       {
-        assertion = cfg.signingIdentity != null;
-        message = "programs.secure-enclave-key.signingIdentity must be set.";
+        assertion = cfg.signingIdentity == null || signing-identity != null;
+        message = "programs.secure-enclave-key.signingIdentity must name one of the configured identities.";
       }
       {
-        assertion = signing-identity != null;
-        message = "programs.secure-enclave-key.signingIdentity must name one of the configured identities.";
+        # A label names the Secure Enclave key, so two identities with one label would share it.
+        assertion = lib.allUnique (map (identity: identity.label) identities);
+        message = "programs.secure-enclave-key.identities must not share a label.";
       }
     ];
 

@@ -10,7 +10,7 @@ public struct KeyPaths: Sendable {
   public let publicFile: String
 
   public init(_ keyFile: String) {
-    let expanded = NSString(string: keyFile).expandingTildeInPath
+    let expanded = Home.expand(keyFile)
     self.keyFile = URL(fileURLWithPath: expanded).absoluteURL.path
     self.publicFile = self.keyFile + ".pub"
   }
@@ -28,6 +28,22 @@ public struct KeyPaths: Sendable {
       throw SecureEnclaveKeyError(
         "incomplete SSH key/reference pair: \(keyFile) and \(publicFile) must either both exist or both be absent"
       )
+    }
+  }
+
+  /// Git signs with the stub and ssh offers the `.pub`, so both must hold this identity's key;
+  /// a path aliased through case folding or a link can otherwise reach another identity's file.
+  public func requireHolds(_ publicKey: SecurityKeyPublicKey, label: String) throws {
+    let readers: [(String, (String) throws -> Data?)] = [
+      (keyFile, SecurityKeyStub.publicKeyBlob),
+      (publicFile, { try OpenSSHPublicKeyLine(parsing: $0).blob }),
+    ]
+    for (path, read) in readers {
+      guard try read(String(contentsOfFile: path, encoding: .utf8)) == publicKey.blob else {
+        throw SecureEnclaveKeyError(
+          "\(path) holds a different key than the identity labeled \(label); "
+            + "point keyFile at a path of its own or move the existing files away")
+      }
     }
   }
 
@@ -97,9 +113,14 @@ public enum IdentityManager {
       identity = try create(label: label, protection: protection)
     }
 
+    guard let identity else {
+      throw SecureEnclaveKeyError("no Secure Enclave identity labeled \(label)")
+    }
     let stubCreated = !paths.keyExists
-    if stubCreated, let identity {
+    if stubCreated {
       try paths.writeStub(for: identity.publicKey)
+    } else {
+      try paths.requireHolds(identity.publicKey, label: label)
     }
 
     return EnsureResult(
@@ -126,5 +147,24 @@ public enum IdentityManager {
       throw SecureEnclaveKeyError(detail.isEmpty ? message : "\(message): \(detail)")
     }
     return identity
+  }
+}
+
+public enum Home {
+  /// Honors `HOME` like git does; Foundation's tilde expansion ignores it, so a redirected
+  /// home would send key and SSH files to the real one while Git config follows `HOME`.
+  public static var directory: String {
+    let home = ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
+    return URL(fileURLWithPath: home).standardizedFileURL.path
+  }
+
+  public static func expand(_ path: String) -> String {
+    if path == "~" {
+      return directory
+    }
+    if path.hasPrefix("~/") {
+      return directory + path.dropFirst()
+    }
+    return NSString(string: path).expandingTildeInPath
   }
 }

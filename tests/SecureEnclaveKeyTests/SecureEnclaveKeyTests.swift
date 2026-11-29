@@ -144,3 +144,123 @@ func signatureVerifiesWithSSHKeygen(hashAlgorithm: SSHSignature.HashAlgorithm) t
 @Test func shellQuoteEscapesSingleQuotes() {
   #expect(GitHub.shellQuote("it's") == #"'it'\''s'"#)
 }
+
+@Test func configAppliesDefaults() throws {
+  let config = try Config.parse(
+    Data(#"{"identities": {"personal": {"keyFile": "~/.ssh/id_personal"}}, "signingIdentity": "personal"}"#.utf8))
+  #expect(config.signByDefault)
+  let personal = try #require(config.namedIdentities.first)
+  #expect(personal.label == "personal-nix-secure-enclave-key")
+  #expect(personal.identity.protection == .none)
+  #expect(personal.identity.autoEnsure)
+  #expect(!personal.identity.github.autoAdd)
+  #expect(personal.identity.github.type == .both)
+}
+
+@Test(arguments: [
+  (
+    #"{"identities": {"a": {"keyFile": "k"}}, "signingIdentity": "a", "signbydefault": false}"#,
+    "unknown key 'signbydefault'"
+  ),
+  (
+    #"{"identities": {"a": {"keyFile": "k", "github": {"autoadd": true}}}, "signingIdentity": "a"}"#,
+    "unknown key 'autoadd' in identities.a.github"
+  ),
+  (#"{"identities": {"a": {"keyFile": "k"}}, "signingIdentity": "b"}"#, "signingIdentity 'b'"),
+  (#"{"identities": {}, "signingIdentity": "a"}"#, "at least one identity"),
+  (#"{"identities": {"a": {}}, "signingIdentity": "a"}"#, "missing required key 'keyFile'"),
+  (#"{"identities": {"a": {"keyFile": "k", "protection": "fingerprint"}}, "signingIdentity": "a"}"#, "protection"),
+])
+func configRejectsInvalidInput(json: String, message: String) throws {
+  let error = #expect(throws: SecureEnclaveKeyError.self) { try Config.parse(Data(json.utf8)) }
+  #expect(error?.description.contains(message) == true, "\(String(describing: error))")
+}
+
+@Test func configSchemaListsEveryKey() throws {
+  let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent(
+    "../../config-schema.json")
+  let schema = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+  func keys(_ object: Any?) -> Set<String> {
+    Set(((object as? [String: Any])?["properties"] as? [String: Any])?.keys ?? [:].keys)
+  }
+  let identity = (schema["$defs"] as? [String: Any])?["identity"]
+  let github = ((identity as? [String: Any])?["properties"] as? [String: Any])?["github"]
+  #expect(keys(schema) == ["$schema", "identities", "signingIdentity", "signByDefault"])
+  #expect(keys(identity) == ["keyFile", "label", "protection", "autoEnsure", "github"])
+  #expect(keys(github) == ["autoAdd", "type", "title"])
+}
+
+@Test func sshIncludeGoesLastOnce() throws {
+  let updated = try #require(SSHConfig.addingInclude(to: "Host example\n  User me\n"))
+  #expect(updated == "Host example\n  User me\n\nMatch all\n  Include secure-enclave-key/config\n")
+  #expect(SSHConfig.addingInclude(to: updated) == nil)
+  #expect(SSHConfig.addingInclude(to: "") == "Match all\n  Include secure-enclave-key/config\n")
+  #expect(SSHConfig.addingInclude(to: "include   secure-enclave-key/config\n") == nil)
+  #expect(SSHConfig.addingInclude(to: "Host=*\n  Include secure-enclave-key/config\n") == nil)
+  #expect(SSHConfig.addingInclude(to: "Host work\n  Include secure-enclave-key/config\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "Host=work\n  Include secure-enclave-key/config\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "Match host work\n  Include secure-enclave-key/config\n") != nil)
+}
+
+@Test func sshSnippetQuotesPaths() throws {
+  let snippet = try SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b", #"/k/ryo's "x" \ 100%"#])
+  #expect(snippet.contains("  IdentityFile ~/.ssh/id_a\n"))
+  #expect(snippet.contains("  IdentityFile \"~/My Keys/id_b\"\n"))
+  #expect(snippet.contains(#"  IdentityFile "/k/ryo's \"x\" \\ 100%%""# + "\n"))
+  #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.snippet(identityFiles: ["/k/a\nb"]) }
+}
+
+@Test func configWithoutSigningIdentityLeavesGitAlone() throws {
+  let config = try Config.parse(Data(#"{"identities": {"ssh": {"keyFile": "~/.ssh/id_ssh"}}}"#.utf8))
+  #expect(config.signing == nil)
+}
+
+@Test func configRejectsKeyFilesSSHOrApplyCannotKeepApart() {
+  func parse(_ json: String) throws { _ = try Config.parse(Data(json.utf8)) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "/k/id"}, "b": {"keyFile": "/k/./id"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "/k/${USER}"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "id_a"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "~nonexistent-user-4f1c/id_a"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) { try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/Config"}}}"#) }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/secure-enclave-key/config"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "~/.ssh/secure-enclave-key"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(
+      #"{"identities": {"a": {"keyFile": "/k/a", "label": "b-nix-secure-enclave-key"}, "b": {"keyFile": "/k/b"}}}"#)
+  }
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try parse(#"{"identities": {"a": {"keyFile": "/k/id", "protection": null}}}"#)
+  }
+  #expect(throws: Never.self) { try parse(#"{"identities": {"a": {"keyFile": "/k/id"}}, "signingIdentity": null}"#) }
+}
+
+@Test func homeExpandsNamedUsers() {
+  #expect(Home.expand("~root/x") == NSString(string: "~root/x").expandingTildeInPath)
+}
+
+@Test func stubPairMustHoldTheIdentityKey() throws {
+  let other = try SecurityKeyPublicKey(
+    point: P256.Signing.PrivateKey(rawRepresentation: Data(repeating: 0x43, count: 32)).publicKey.x963Representation)
+  let directory = try temporaryDirectory()
+  let paths = KeyPaths(directory.appendingPathComponent("id").path)
+  func write(stub: SecurityKeyPublicKey, pub: SecurityKeyPublicKey) throws {
+    try SecurityKeyStub.encode(stub).write(toFile: paths.keyFile, atomically: true, encoding: .utf8)
+    try (pub.line + "\n").write(toFile: paths.publicFile, atomically: true, encoding: .utf8)
+  }
+  try write(stub: publicKey, pub: publicKey)
+  try paths.requireHolds(publicKey, label: "a")
+  try write(stub: other, pub: publicKey)
+  #expect(throws: SecureEnclaveKeyError.self) { try paths.requireHolds(publicKey, label: "a") }
+  try write(stub: publicKey, pub: other)
+  #expect(throws: SecureEnclaveKeyError.self) { try paths.requireHolds(publicKey, label: "a") }
+  try SecurityKeyStub.encode(publicKey).write(toFile: paths.publicFile, atomically: true, encoding: .utf8)
+  #expect(throws: (any Error).self) { try paths.requireHolds(publicKey, label: "a") }
+}

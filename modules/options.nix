@@ -79,19 +79,19 @@
         }
       );
       default = { };
-      description = "Named Secure Enclave identities. At least one identity is required when the module is enabled; the identity selected by signingIdentity is used for Git signing and all identities are added to SSH configuration.";
+      description = "Named Secure Enclave identities. At least one identity is required when the module is enabled; all identities are added to SSH configuration, and the one selected by signingIdentity, if any, is used for Git signing.";
     };
 
     signingIdentity = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Name of the identity in identities to use for Git signing. Required when the module is enabled and must name a configured identity.";
+      description = "Name of the identity in identities to use for Git signing. When null, Git configuration is left untouched and the identities are used for SSH only.";
     };
 
     signByDefault = lib.mkOption {
       type = lib.types.bool;
       default = true;
-      description = "Whether Git commits and tags should be SSH-signed by default.";
+      description = "Whether Git commits and tags should be SSH-signed by default. Applies only when signingIdentity is set.";
     };
 
   };
