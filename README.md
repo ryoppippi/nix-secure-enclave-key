@@ -87,8 +87,8 @@ Touch ID when that identity is created or used. These values are passed to
 [`sc_auth(8)`](https://keith.github.io/xcode-man-pages/sc_auth.8.html).
 `identity ensure` is idempotent: it creates a missing CTK identity and SSH
 stub, leaves existing pairs alone, and rejects an incomplete key/public pair.
-It never deletes an identity. Only identity creation and the CTK certificate
-commands call `sc_auth`; the CLI reads the identity's public key through the
+It never deletes an identity. Only identity creation, `identity list`, and the
+CTK certificate commands call `sc_auth`; the CLI reads the identity's public key through the
 macOS Security framework and writes the SSH stub itself, so it always selects
 the identity with the requested label even when several exist. The stub holds
 only the public key and a key handle; the Secure Enclave private key is never

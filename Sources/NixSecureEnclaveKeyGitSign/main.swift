@@ -75,7 +75,12 @@ func sign(_ request: SignRequest, with identity: EnclaveIdentity) throws {
       continue
     }
     let message = try Data(contentsOf: URL(fileURLWithPath: file))
-    try Data(try signature(for: message).utf8).write(to: URL(fileURLWithPath: file + ".sig"))
+    let signatureFile = file + ".sig"
+    guard !FileManager.default.fileExists(atPath: signatureFile) else {
+      throw SecureEnclaveKeyError("\(signatureFile) already exists")
+    }
+    try Data(try signature(for: message).utf8).write(
+      to: URL(fileURLWithPath: signatureFile), options: .withoutOverwriting)
   }
 }
 

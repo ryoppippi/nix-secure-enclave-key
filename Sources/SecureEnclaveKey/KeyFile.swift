@@ -47,13 +47,19 @@ public enum SecurityKeyStub {
     guard try reader.raw(count: magic.count) == magic else {
       throw SecureEnclaveKeyError("OpenSSH private key has an unknown format")
     }
-    _ = try reader.string()
-    _ = try reader.string()
+    guard try reader.text() == "none", try reader.text() == "none" else {
+      throw SecureEnclaveKeyError("OpenSSH private key is encrypted")
+    }
     _ = try reader.string()
     guard try reader.uint32() == 1 else {
       throw SecureEnclaveKeyError("OpenSSH private key must contain exactly one key")
     }
-    return try reader.string()
+    let publicKey = try reader.string()
+    _ = try reader.string()
+    guard reader.isAtEnd else {
+      throw SecureEnclaveKeyError("OpenSSH private key has trailing data")
+    }
+    return publicKey
   }
 }
 

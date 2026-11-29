@@ -61,6 +61,21 @@ func temporaryDirectory() throws -> URL {
   #expect(output.hasPrefix(publicKey.line))
 }
 
+@Test func rejectsEncryptedAndTruncatedStubs() throws {
+  let stub = SecurityKeyStub.encode(publicKey)
+  let lines = stub.split(separator: "\n").map(String.init)
+  let data = try #require(Data(base64Encoded: lines.dropFirst().dropLast().joined()))
+  let encrypted =
+    Data("openssh-key-v1\0".utf8) + Data([0, 0, 0, 10]) + Data("aes256-ctr".utf8)
+    + data.dropFirst(15 + 8)
+  let truncated = data.prefix(data.count - 20)
+  for variant in [encrypted, truncated] {
+    let armored =
+      "-----BEGIN OPENSSH PRIVATE KEY-----\n\(variant.base64EncodedString())\n-----END OPENSSH PRIVATE KEY-----\n"
+    #expect(throws: SecureEnclaveKeyError.self) { try KeyFile.publicKeyBlob(contents: armored) }
+  }
+}
+
 @Test(arguments: [SSHSignature.HashAlgorithm.sha512, .sha256])
 func signatureVerifiesWithSSHKeygen(hashAlgorithm: SSHSignature.HashAlgorithm) throws {
   let message = Data("Secure Enclave signing test\n".utf8)
