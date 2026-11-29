@@ -106,21 +106,20 @@
                 })
               ];
             }).config;
-          ssh-only-config =
-            (inputs.nix-darwin.lib.darwinSystem {
-              system = "aarch64-darwin";
-              modules = [
-                inputs.root.darwinModules.default
-                (_: {
-                  system.primaryUser = "nobody";
-                  system.stateVersion = 6;
-                  programs.secure-enclave-key = {
-                    enable = true;
-                    identities.ssh.keyFile = "~/.ssh/id_ssh";
-                  };
-                })
-              ];
-            }).config;
+          ssh-only-system = inputs.nix-darwin.lib.darwinSystem {
+            system = "aarch64-darwin";
+            modules = [
+              inputs.root.darwinModules.default
+              (_: {
+                system.primaryUser = "nobody";
+                system.stateVersion = 6;
+                programs.secure-enclave-key = {
+                  enable = true;
+                  identities.ssh.keyFile = "~/.ssh/id_ssh";
+                };
+              })
+            ];
+          };
         in
         {
           treefmt = {
@@ -205,9 +204,11 @@
             pkgs.runCommand "secure-enclave-key-renamed-option-accepted" { } "touch $out";
 
           checks.ssh-only-config =
-            assert pkgs.lib.hasInfix "IdentityFile ~/.ssh/id_ssh" ssh-only-config.programs.ssh.extraConfig;
-            assert !pkgs.lib.hasInfix "gpg.format" ssh-only-config.system.activationScripts.postActivation.text;
-            pkgs.runCommand "secure-enclave-key-ssh-only-config" { } "touch $out";
+            assert pkgs.lib.hasInfix "IdentityFile ~/.ssh/id_ssh"
+              ssh-only-system.config.programs.ssh.extraConfig;
+            assert
+              !pkgs.lib.hasInfix "gpg.format" ssh-only-system.config.system.activationScripts.postActivation.text;
+            ssh-only-system.config.system.build.toplevel;
 
           checks.legacy-config-rejected =
             assert !legacy-config-evaluation.success;
