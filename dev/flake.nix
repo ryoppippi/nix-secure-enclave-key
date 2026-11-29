@@ -99,12 +99,14 @@
               nixfmt.enable = true;
               deadnix.enable = true;
               statix.enable = true;
+              shellcheck.enable = true;
               typos = {
                 enable = true;
                 configFile = "${./../typos.toml}";
               };
             };
             settings.formatter = {
+              shellcheck.excludes = [ ".envrc" ];
               actionlint = {
                 command = pkgs.lib.getExe pkgs.actionlint;
                 includes = [
@@ -112,32 +114,23 @@
                   ".github/workflows/*.yml"
                 ];
               };
-              nufmt = {
-                command = pkgs.lib.getExe pkgs.nufmt;
-                includes = [ "*.nu" ];
+              # nixpkgs' swift-format is built with swiftpm, which is often missing
+              # from the binary cache; the Xcode toolchain on macOS ships it.
+              swift-format = {
+                command = "/usr/bin/swift";
+                options = [
+                  "format"
+                  "--in-place"
+                ];
+                includes = [ "*.swift" ];
               };
             };
           };
 
-          checks.source =
-            pkgs.runCommand "nix-secure-enclave-key-source-check"
-              {
-                nativeBuildInputs = [ pkgs.nushell ];
-              }
-              ''
-                ${pkgs.nushell}/bin/nu --no-config-file ${./../tests/check.nu} ${./..}
-                touch "$out"
-              '';
-
-          checks.packaged-e2e =
-            pkgs.runCommand "nix-secure-enclave-key-packaged-e2e"
-              {
-                nativeBuildInputs = [ pkgs.nushell ];
-              }
-              ''
-                ${pkgs.nushell}/bin/nu ${./../tests/e2e.nu} ${./..} --package ${package}/bin/nix-secure-enclave-key
-                touch "$out"
-              '';
+          checks.packaged-e2e = pkgs.runCommand "nix-secure-enclave-key-packaged-e2e" { } ''
+            ${pkgs.bash}/bin/bash ${./../tests/e2e.sh} ${./..} ${package}/bin/nix-secure-enclave-key
+            touch "$out"
+          '';
 
           checks.darwin-module = darwin-system.config.system.build.toplevel;
 
@@ -216,7 +209,7 @@
             packages = [
               config.treefmt.build.wrapper
               pkgs.nixd
-              pkgs.nushell
+              pkgs.shellcheck
               pkgs.typos
             ]
             ++ config.pre-commit.settings.enabledPackages;

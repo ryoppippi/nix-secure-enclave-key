@@ -43,16 +43,15 @@ jobs:
         run: git diff --check HEAD^ HEAD
 
   test:
-    name: Check Nushell sources
+    name: Run Swift tests
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-nix
-      - name: Check Nushell sources
-        run: ./tests/check.nu .
+      - name: Run Swift tests
+        run: swift test
 
   flake-check:
     name: Check flake and nix-darwin module
@@ -76,7 +75,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
       - name: Run packaged macOS E2E
-        run: ./tests/e2e.nu .
+        run: ./tests/e2e.sh .
 
   secure-enclave-e2e:
     name: Try Secure Enclave E2E
@@ -89,7 +88,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
       - name: Try Secure Enclave E2E
-        run: ./tests/e2e-secure-enclave.nu .
+        run: ./tests/e2e-secure-enclave.sh .
 
   build:
     name: Build package
