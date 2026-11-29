@@ -111,6 +111,11 @@
               };
               actionlint = {
                 command = pkgs.lib.getExe pkgs.actionlint;
+                # actionlint does not know `parallel` step groups yet (rhysd/actionlint#693).
+                options = [
+                  "-ignore"
+                  "step must run script with \"run\" section or run action with \"uses\" section"
+                ];
                 includes = [
                   ".github/workflows/*.yaml"
                   ".github/workflows/*.yml"
