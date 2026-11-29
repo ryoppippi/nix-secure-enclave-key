@@ -177,6 +177,21 @@ git config --global user.signingkey ~/.ssh/id_enclave_key
 git config --global gpg.ssh.program "$(command -v secure-enclave-key-git-sign)"
 ```
 
+### Default SSH keys
+
+ssh stops trying its default keys, such as `~/.ssh/id_ed25519`, once any
+`IdentityFile` applies to a host, and every setup here sets one for all hosts.
+To keep using a default key on disk, list it yourself, either for every host or
+only for the hosts that need it:
+
+```sshconfig
+Host *
+  IdentityFile ~/.ssh/id_ed25519
+```
+
+Keys loaded into ssh-agent are still offered, unless a host sets
+`IdentitiesOnly yes`.
+
 ## SSH login
 
 The generated key is a general SSH authentication key, not a GitHub-only key.

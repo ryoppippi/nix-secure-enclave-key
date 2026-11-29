@@ -7,6 +7,7 @@
 
 let
   cfg = config.programs.secure-enclave-key;
+  ssh = import ./ssh.nix { inherit lib; };
   package = if cfg.shortAlias then cfg.package else cfg.package.override { shortAlias = false; };
   primaryUser = config.system.primaryUser;
   primaryUserHome = lib.optionalString (primaryUser != null) config.system.primaryUserHome;
@@ -64,7 +65,7 @@ let
     ''
   ) identities;
   ssh-identity-files = lib.concatMapStringsSep "\n" (
-    identity: "  IdentityFile ${identity.keyFile}"
+    identity: "  IdentityFile ${ssh.quote-identity-file identity.keyFile}"
   ) identities;
   ssh-extra-config =
     lib.concatStringsSep "\n" [
@@ -108,6 +109,14 @@ in
         # A label names the Secure Enclave key, so two identities with one label would share it.
         assertion = lib.allUnique (map (identity: identity.label) identities);
         message = "programs.secure-enclave-key.identities must not share a label.";
+      }
+      {
+        assertion = lib.all (identity: ssh.representable-identity-file identity.keyFile) identities;
+        message = "programs.secure-enclave-key.identities.*.keyFile must not contain a line break or \${...}, which SSH config cannot hold.";
+      }
+      {
+        assertion = lib.allUnique (map (identity: identity.resolvedKeyFile) identities);
+        message = "programs.secure-enclave-key.identities must each use their own keyFile.";
       }
     ];
 
