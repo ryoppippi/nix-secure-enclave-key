@@ -3,9 +3,10 @@ import Foundation
 import SecureEnclaveKey
 
 @main
-struct NixSecureEnclaveKey: ParsableCommand {
+struct SecureEnclaveKeyCommand: ParsableCommand {
   static let configuration = CommandConfiguration(
-    commandName: "nix-secure-enclave-key",
+    // Name help after the command as invoked, so the `sek` alias reads naturally.
+    commandName: URL(fileURLWithPath: CommandLine.arguments.first ?? "secure-enclave-key").lastPathComponent,
     abstract: "Secure Enclave-backed SSH and Git signing helper for macOS.",
     subcommands: [
       Setup.self, IdentityCommands.self, SSHCommands.self, Pub.self, CTK.self, GitHubCommands.self, Doctor.self,
@@ -26,6 +27,7 @@ struct EnsureOptions: ParsableArguments {
   @OptionGroup var keyFile: KeyFileOptions
 
   @Option(help: "CryptoTokenKit label used to find or create the identity.")
+  // Keep the old name: identities created before the rename carry this label.
   var label = "nix-secure-enclave-key"
 
   @Option(help: "`none` skips biometric protection; `bio` requests it and may require Touch ID.")
@@ -244,7 +246,7 @@ struct Doctor: ParsableCommand {
     } else if paths.keyExists {
       check("SSH key/reference pair", "ok", "key and public files are present")
     } else {
-      check("SSH key/reference pair", "missing", "run nix-secure-enclave-key setup")
+      check("SSH key/reference pair", "missing", "run secure-enclave-key setup")
     }
   }
 }

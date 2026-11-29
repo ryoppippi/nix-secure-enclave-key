@@ -120,11 +120,11 @@ func signatureVerifiesWithSSHKeygen(hashAlgorithm: SSHSignature.HashAlgorithm) t
   let fingerprint = "SHA256:Pj3WHpp0fZile3LoPyOy0c8VbDvDIkzcl8ZWGRf7B1g"
   #expect(
     GitHubTitle.make(prefix: "", machineName: "studio", fingerprint: fingerprint)
-      == "nix-secure-enclave-key-studio-Pj3WHpp0fZil"
+      == "secure-enclave-key-studio-Pj3WHpp0fZil"
   )
   #expect(
     GitHubTitle.make(prefix: "git signing", machineName: "studio", fingerprint: fingerprint)
-      == "git-signing-studio-Pj3WHpp0fZil-nix-secure-enclave-key"
+      == "git-signing-studio-Pj3WHpp0fZil-secure-enclave-key"
   )
   #expect(GitHubTitle.normalize(" a/b:c+d=e ") == "a-b-c-de")
 }

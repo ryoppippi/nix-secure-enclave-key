@@ -17,10 +17,10 @@ def sign-and-verify [
 
 def main [root: string] {
     let temporary = $env.RUNNER_TEMP? | default (mktemp --directory)
-    let label_prefix = $"nix-secure-enclave-key-ci-($env.GITHUB_RUN_ID? | default 'local')-($env.GITHUB_RUN_ATTEMPT? | default '1')"
+    let label_prefix = $"secure-enclave-key-ci-($env.GITHUB_RUN_ID? | default 'local')-($env.GITHUB_RUN_ATTEMPT? | default '1')"
     let package = ^nix build $"($root)#default" "--no-link" "--print-out-paths" | str trim
-    let cli = $package | path join "bin/nix-secure-enclave-key"
-    let signer = $package | path join "bin/nix-secure-enclave-key-git-sign"
+    let cli = $package | path join "bin/secure-enclave-key"
+    let signer = $package | path join "bin/secure-enclave-key-git-sign"
 
     let fingerprints = ["signing" "server"] | each {|name|
         let key_file = $temporary | path join $"nix-secure-enclave-($name)"

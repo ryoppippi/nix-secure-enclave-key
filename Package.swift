@@ -3,11 +3,11 @@
 import PackageDescription
 
 let package = Package(
-  name: "nix-secure-enclave-key",
+  name: "secure-enclave-key",
   platforms: [.macOS(.v14)],
   products: [
-    .executable(name: "nix-secure-enclave-key", targets: ["NixSecureEnclaveKeyCLI"]),
-    .executable(name: "nix-secure-enclave-key-git-sign", targets: ["NixSecureEnclaveKeyGitSign"]),
+    .executable(name: "secure-enclave-key", targets: ["SecureEnclaveKeyCLI"]),
+    .executable(name: "secure-enclave-key-git-sign", targets: ["SecureEnclaveKeyGitSign"]),
   ],
   dependencies: [
     // Keep in step with nixpkgs' swift-argument-parser, whose source package.nix builds.
@@ -22,10 +22,10 @@ let package = Package(
       ]
     ),
     .executableTarget(
-      name: "NixSecureEnclaveKeyCLI",
+      name: "SecureEnclaveKeyCLI",
       dependencies: ["SecureEnclaveKey", .product(name: "ArgumentParser", package: "swift-argument-parser")]
     ),
-    .executableTarget(name: "NixSecureEnclaveKeyGitSign", dependencies: ["SecureEnclaveKey"]),
+    .executableTarget(name: "SecureEnclaveKeyGitSign", dependencies: ["SecureEnclaveKey"]),
     .testTarget(
       name: "SecureEnclaveKeyTests",
       dependencies: ["SecureEnclaveKey"],

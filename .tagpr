@@ -1,7 +1,7 @@
 [tagpr]
 	releaseBranch = main
 	vPrefix = true
-	versionFile = -
+	versionFile = package.nix
 	changelog = false
 	release = false
 	template = .github/tagpr-template.md

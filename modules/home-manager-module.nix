@@ -6,8 +6,8 @@
 }:
 
 let
-  cfg = config.programs.nix-secure-enclave-key;
-  inherit (cfg) package;
+  cfg = config.programs.secure-enclave-key;
+  package = if cfg.shortAlias then cfg.package else cfg.package.override { shortAlias = false; };
   security-key-provider = "/usr/lib/ssh-keychain.dylib";
   resolve-key-file =
     keyFile:
@@ -18,6 +18,7 @@ let
   identities = lib.mapAttrsToList (
     name: identity:
     let
+      # Keep the old name: identities created before the rename carry this label.
       label = if identity.label == null then "${name}-nix-secure-enclave-key" else identity.label;
       title-prefix = name;
     in
@@ -35,7 +36,7 @@ let
   ensure-commands = lib.concatMapStringsSep "\n" (
     identity:
     lib.optionalString identity.autoEnsure ''
-      ${package}/bin/nix-secure-enclave-key identity ensure \
+      ${package}/bin/secure-enclave-key identity ensure \
         --key-file ${lib.escapeShellArg identity.resolvedKeyFile} \
         --label ${lib.escapeShellArg identity.label} \
         --protection ${lib.escapeShellArg identity.protection}
@@ -51,14 +52,14 @@ let
           "--title ${lib.escapeShellArg identity.github.title}";
     in
     lib.optionalString identity.github.autoAdd ''
-      ${package}/bin/nix-secure-enclave-key github add \
+      ${package}/bin/secure-enclave-key github add \
         --key-file ${lib.escapeShellArg identity.resolvedKeyFile} \
         --type ${lib.escapeShellArg identity.github.type} \
         ${github-title-argument}
     ''
   ) identities;
   github-activation-dependencies =
-    if has-auto-ensure then [ "nix-secure-enclave-key-ensure" ] else [ "writeBoundary" ];
+    if has-auto-ensure then [ "secure-enclave-key-ensure" ] else [ "writeBoundary" ];
 in
 {
   imports = [ ./options.nix ];
@@ -67,15 +68,15 @@ in
     assertions = [
       {
         assertion = cfg.identities != { };
-        message = "programs.nix-secure-enclave-key.identities must contain at least one identity.";
+        message = "programs.secure-enclave-key.identities must contain at least one identity.";
       }
       {
         assertion = cfg.signingIdentity != null;
-        message = "programs.nix-secure-enclave-key.signingIdentity must be set.";
+        message = "programs.secure-enclave-key.signingIdentity must be set.";
       }
       {
         assertion = signing-identity != null;
-        message = "programs.nix-secure-enclave-key.signingIdentity must name one of the configured identities.";
+        message = "programs.secure-enclave-key.signingIdentity must name one of the configured identities.";
       }
     ];
 
@@ -95,20 +96,20 @@ in
       signing = {
         key = signing-key-file;
         inherit (cfg) signByDefault;
-        signer = "${package}/bin/nix-secure-enclave-key-git-sign";
+        signer = "${package}/bin/secure-enclave-key-git-sign";
       };
       settings = {
         gpg.format = "ssh";
-        gpg.ssh.program = "${package}/bin/nix-secure-enclave-key-git-sign";
+        gpg.ssh.program = "${package}/bin/secure-enclave-key-git-sign";
         user.signingkey = signing-key-file;
       };
     };
 
-    home.activation.nix-secure-enclave-key-ensure = lib.mkIf has-auto-ensure (
+    home.activation.secure-enclave-key-ensure = lib.mkIf has-auto-ensure (
       lib.hm.dag.entryAfter [ "writeBoundary" ] ensure-commands
     );
 
-    home.activation.nix-secure-enclave-key-github-add = lib.mkIf has-github-auto-add (
+    home.activation.secure-enclave-key-github-add = lib.mkIf has-github-auto-add (
       lib.hm.dag.entryAfter github-activation-dependencies ''
         export PATH="${pkgs.gh}/bin:$PATH"
         ${github-add-commands}

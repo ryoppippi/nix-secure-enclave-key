@@ -25,7 +25,7 @@
           { lib, pkgs, ... }:
           {
             imports = [ module ];
-            programs.nix-secure-enclave-key.package = lib.mkDefault (
+            programs.secure-enclave-key.package = lib.mkDefault (
               withSystem pkgs.stdenv.hostPlatform.system ({ config, ... }: config.packages.default)
             );
           };
@@ -43,7 +43,8 @@
 
         flake = {
           overlays.default = final: _prev: {
-            nix-secure-enclave-key = final.callPackage ./package.nix { };
+            secure-enclave-key = final.callPackage ./package.nix { };
+            nix-secure-enclave-key = final.secure-enclave-key;
           };
 
           darwinModules.default = withCachedPackage ./modules/darwin-module.nix;

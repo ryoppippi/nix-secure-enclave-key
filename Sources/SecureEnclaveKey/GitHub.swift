@@ -14,7 +14,7 @@ public enum GitHubKeyType: String, Sendable {
 }
 
 public enum GitHubTitle {
-  public static let defaultPrefix = "nix-secure-enclave-key"
+  public static let defaultPrefix = "secure-enclave-key"
 
   public static func normalize(_ value: String) -> String {
     value.trimmingCharacters(in: .whitespacesAndNewlines)

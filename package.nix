@@ -1,16 +1,18 @@
 {
   lib,
   swiftPackages,
+  # Install `sek` as a short alias of `secure-enclave-key`.
+  shortAlias ? true,
 }:
 
 let
   inherit (swiftPackages) stdenv swift swift-argument-parser;
 in
 assert lib.assertMsg (lib.versionAtLeast swift.version "6")
-  "nix-secure-enclave-key needs Swift 6 or newer; this nixpkgs ships Swift ${swift.version}.";
+  "secure-enclave-key needs Swift 6 or newer; this nixpkgs ships Swift ${swift.version}.";
 stdenv.mkDerivation {
-  pname = "nix-secure-enclave-key";
-  version = "0.1.0";
+  pname = "secure-enclave-key";
+  version = "0.3.1";
 
   src = lib.fileset.toSource {
     root = ./.;
@@ -55,23 +57,28 @@ stdenv.mkDerivation {
         -framework Security -framework SystemConfiguration \
         -o "build/$1" Sources/"$2"/*.swift
     }
-    build_executable nix-secure-enclave-key NixSecureEnclaveKeyCLI -parse-as-library
-    build_executable nix-secure-enclave-key-git-sign NixSecureEnclaveKeyGitSign
+    build_executable secure-enclave-key SecureEnclaveKeyCLI -parse-as-library
+    build_executable secure-enclave-key-git-sign SecureEnclaveKeyGitSign
 
     runHook postBuild
   '';
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 -t "$out/bin" build/nix-secure-enclave-key build/nix-secure-enclave-key-git-sign
+    install -Dm755 -t "$out/bin" build/secure-enclave-key build/secure-enclave-key-git-sign
+  ''
+  + lib.optionalString shortAlias ''
+    ln -s secure-enclave-key "$out/bin/sek"
+  ''
+  + ''
     runHook postInstall
   '';
 
   meta = {
     description = "Secure Enclave-backed SSH and Git signing helper for macOS";
-    homepage = "https://github.com/x-ryoppippi/nix-secure-enclave-key";
+    homepage = "https://github.com/x-ryoppippi/secure-enclave-key";
     license = lib.licenses.mit;
-    mainProgram = "nix-secure-enclave-key";
+    mainProgram = "secure-enclave-key";
     maintainers = [ lib.maintainers.ryoppippi ];
     platforms = lib.platforms.darwin;
   };
