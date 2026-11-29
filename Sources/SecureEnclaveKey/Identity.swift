@@ -34,9 +34,12 @@ public struct KeyPaths: Sendable {
   /// Git signs with the stub and ssh offers the `.pub`, so both must hold this identity's key;
   /// a path aliased through case folding or a link can otherwise reach another identity's file.
   public func requireHolds(_ publicKey: SecurityKeyPublicKey, label: String) throws {
-    for path in [keyFile, publicFile] {
-      let contents = try String(contentsOfFile: path, encoding: .utf8)
-      guard try KeyFile.publicKeyBlob(contents: contents) == publicKey.blob else {
+    let readers: [(String, (String) throws -> Data?)] = [
+      (keyFile, SecurityKeyStub.publicKeyBlob),
+      (publicFile, { try OpenSSHPublicKeyLine(parsing: $0).blob }),
+    ]
+    for (path, read) in readers {
+      guard try read(String(contentsOfFile: path, encoding: .utf8)) == publicKey.blob else {
         throw SecureEnclaveKeyError(
           "\(path) holds a different key than the identity labeled \(label); "
             + "point keyFile at a path of its own or move the existing files away")
@@ -151,7 +154,8 @@ public enum Home {
   /// Honors `HOME` like git does; Foundation's tilde expansion ignores it, so a redirected
   /// home would send key and SSH files to the real one while Git config follows `HOME`.
   public static var directory: String {
-    ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
+    let home = ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
+    return URL(fileURLWithPath: home).standardizedFileURL.path
   }
 
   public static func expand(_ path: String) -> String {

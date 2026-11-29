@@ -118,6 +118,16 @@ def check-apply [root: string, package: string] {
         }
     }
 
+    {
+        identities: {
+            clash: {keyFile: "~/.ssh/config"}
+        }
+    } | to json | save --force $config
+    with-env ($isolated | merge {HOME: $"($home)/"}) {
+        let clash = run-package $root $sek ["apply" "--dry-run" "--config" $config]
+        require ($clash.exit_code != 0 and ($clash.stderr | str contains "must not overwrite")) "apply accepted a keyFile that overwrites ~/.ssh/config when HOME ends in /"
+    }
+
     $"{\"identities\": {\"a\": {\"keyFile\": \"k\"}}, \"signingIdentity\": \"a\", \"signbydefault\": true}" | save --force $config
     let invalid = run-package $root $sek ["apply" "--dry-run" "--config" $config]
     require (

@@ -133,8 +133,10 @@ public struct Config: Decodable, Sendable, Equatable {
         throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile: \(error.description)")
       }
       let file = URL(fileURLWithPath: keyFile).standardizedFileURL.path
-      if let output = SSHConfig.outputs.first(where: {
-        [file, file + ".pub"].map { $0.lowercased() }.contains($0.lowercased())
+      let written = [file, file + ".pub"].map { $0.lowercased() }
+      if let output = SSHConfig.outputs.first(where: { output in
+        let output = URL(fileURLWithPath: output).standardizedFileURL.path.lowercased()
+        return written.contains { output == $0 || output.hasPrefix($0 + "/") }
       }) {
         throw SecureEnclaveKeyError("\(source): identities.\(named.name).keyFile must not overwrite \(output)")
       }
