@@ -6,7 +6,7 @@
 `nix-secure-enclave-key` manages macOS CryptoTokenKit identities backed by the
 Secure Enclave and exposes them as SSH authentication and Git SSH signing keys. The
 private key never leaves the Secure Enclave. The repository contains only the
-Nushell CLI, Nix integration, and configuration examples; it does not contain a
+Swift CLI, Nix integration, and configuration examples; it does not contain a
 private key or an exported identity.
 
 The project is inspired by [Secretive](https://github.com/maxgoedjen/secretive)
@@ -86,13 +86,20 @@ protection. `--protection bio` requests biometric protection; macOS may require
 Touch ID when that identity is created or used. These values are passed to
 [`sc_auth(8)`](https://keith.github.io/xcode-man-pages/sc_auth.8.html).
 `identity ensure` is idempotent: it creates a missing CTK identity and SSH
-stub/reference, leaves existing pairs alone, and rejects an incomplete
-key/public pair. It never deletes an identity. When Apple’s resident-key
-download cannot select one identity among several, the CLI writes a public-key
-reference instead; the Secure Enclave private key is still never written to
-disk. The Git signer loads that reference through an isolated temporary
-`ssh-agent` when needed; the agent receives Secure Enclave handles and only
-exposes public keys.
+stub, leaves existing pairs alone, and rejects an incomplete key/public pair.
+It never deletes an identity. Only identity creation and the CTK certificate
+commands call `sc_auth`; the CLI reads the identity's public key through the
+macOS Security framework and writes the SSH stub itself, so it always selects
+the identity with the requested label even when several exist. The stub holds
+only the public key and a key handle; the Secure Enclave private key is never
+written to disk.
+
+`nix-secure-enclave-key-git-sign` is a drop-in `gpg.ssh.program`. For
+`ssh-keygen -Y sign` with a key file that belongs to a Secure Enclave identity,
+it asks the Secure Enclave for the signature directly and writes a standard SSH
+signature; every other invocation, including verification, is passed to
+`/usr/bin/ssh-keygen` unchanged. Public-key references written by earlier
+versions keep working for signing.
 
 The generated SSH key is not GitHub-specific. It can authenticate to any SSH
 server where its public key is present in `authorized_keys`; GitHub registration
@@ -193,7 +200,7 @@ Host remote-server-x
 Use the desired `--key-file` when registering a specific identity with GitHub.
 The names above are examples; create additional labels, stub/reference paths,
 and `Host` blocks for other servers. If several identities are present, the
-CLI selects the requested public key before writing the local reference, so no
+CLI selects the one with the requested label before writing its stub, so no
 Secure Enclave private key is exported.
 
 </details>
@@ -456,6 +463,18 @@ Secretive identities automatically. Migrate deliberately:
 No Secure Enclave material belongs in a dotfiles repository. The `.pub` file
 and the SSH stub/reference are local artifacts and should be protected with
 normal SSH file permissions.
+
+## Development
+
+The CLI is a dependency-free Swift package. With the Xcode toolchain:
+
+```text
+swift build
+swift test
+```
+
+`nix build` compiles the same sources with nixpkgs' Swift compiler.
+`dev/` holds the formatter, flake checks, and development shell.
 
 ## GitHub Sponsors
 
