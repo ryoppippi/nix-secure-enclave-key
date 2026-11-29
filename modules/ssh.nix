@@ -32,6 +32,9 @@ in
       lib.any (text: lib.hasInfix text path) [
         " "
         "\t"
+        # Nix strings cannot spell form feed or vertical tab, both of which ssh trims as whitespace.
+        (builtins.fromJSON ''"\f"'')
+        (builtins.fromJSON ''"\u000b"'')
         "#"
       ]
     then

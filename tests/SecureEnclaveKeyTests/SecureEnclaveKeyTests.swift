@@ -203,13 +203,19 @@ func configRejectsInvalidInput(json: String, message: String) throws {
 }
 
 @Test func sshSnippetQuotesPaths() throws {
-  let snippet = try SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b", "/k/#1"])
+  // Resolved paths can carry characters from HOME, so the snippet escapes them.
+  let snippet = try SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b", #"/Users/ryo's "x" \ 100%/id"#])
   #expect(snippet.contains("  IdentityFile ~/.ssh/id_a\n"))
   #expect(snippet.contains("  IdentityFile \"~/My Keys/id_b\"\n"))
-  #expect(snippet.contains("  IdentityFile \"/k/#1\"\n"))
-  for path in ["/k/a\nb", "/k/a\r", #"/k/"a""#, "/k/ryo's", #"/k/a\ b"#, "/k/id_%n", "/k/${HOME}"] {
-    #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.snippet(identityFiles: [path]) }
+  #expect(snippet.contains(#"  IdentityFile "/Users/ryo's \"x\" \\ 100%%/id""# + "\n"))
+  #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.snippet(identityFiles: ["/k/a\nb"]) }
+}
+
+@Test func configuredKeyFileMustBeALiteralPath() throws {
+  for path in ["/k/a\r", "/k/\"\u{301}", "/k/ryo's", #"/k/a\ b"#, "/k/id_%n", "/k/${HOME}"] {
+    #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.requireLiteralPath(path) }
   }
+  try SSHConfig.requireLiteralPath("~/My Keys/#1/id\u{2028}")
 }
 
 @Test func configWithoutSigningIdentityLeavesGitAlone() throws {
