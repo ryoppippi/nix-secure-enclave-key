@@ -98,13 +98,13 @@ secure-enclave-key apply
 ```
 
 `apply` is idempotent. It creates each missing identity and SSH stub, writes
-every identity to `~/.ssh/config.d/secure-enclave-key`, adds
-`Include config.d/secure-enclave-key` to the top of `~/.ssh/config`, sets the
+every identity to `~/.ssh/config.d/secure-enclave-key`, appends
+`Include config.d/secure-enclave-key` under `Match all` to the end of
+`~/.ssh/config`, so host-specific rules above it still win, sets the
 global Git signing configuration when `signingIdentity` is set (omit it to use
 the keys for SSH only), and registers keys with GitHub where
 `github.autoAdd` is set. When `~/.ssh/config` is a symlink, for example one
-managed by Home Manager, it leaves the file alone and prints the Include line to
-add. Unknown keys are rejected rather than ignored. `label` above keeps the
+managed by Home Manager, it leaves the file alone and prints the lines to add. Unknown keys are rejected rather than ignored. `label` above keeps the
 `setup` default; omitted, it is derived as `<name>-nix-secure-enclave-key`, as
 in the Nix modules.
 
@@ -126,6 +126,11 @@ For a one-off invocation without installing the package, pass the command to
 ```text
 nix run github:x-ryoppippi/secure-enclave-key -- doctor
 ```
+
+The [config file](#with-homebrew) and `secure-enclave-key apply` work the same
+way from an installed profile. `apply` refuses to set up Git signing under
+`nix run`, because the signer path it would write lives in the Nix store and
+disappears with garbage collection.
 
 The defaults are:
 
@@ -392,8 +397,8 @@ are arbitrary. If `label` is omitted, the module derives it as
 `signingIdentity` is optional: without it, the module leaves Git alone and uses
 the identities for SSH only.
 The former top-level `keyFile`, `label`, `protection`, `autoEnsure`, and
-`github` options are not accepted; move them under a named identity and set
-`signingIdentity` explicitly.
+`github` options are not accepted; move them under a named identity, and set
+`signingIdentity` to keep Git signing.
 When `github.title` is omitted, the module passes the attribute name to the
 CLI so the generated GitHub title also includes the Mac name and public-key
 fingerprint.

@@ -88,13 +88,13 @@ def check-apply [root: string, package: string] {
         open $config | reject identities.work.github | to json | save --force $config
         output $root $sek ["apply" "--config" $config] | ignore
         let ssh_config = open --raw ($home | path join ".ssh/config")
-        require ($ssh_config | str starts-with "Include config.d/secure-enclave-key\n") "apply did not put the SSH Include first"
+        require ($ssh_config | str ends-with "\nMatch all\n  Include config.d/secure-enclave-key\n") "apply did not put the SSH Include last"
         require ($ssh_config | str contains "Host example") "apply dropped the existing SSH config"
         let snippet = open --raw ($home | path join ".ssh/config.d/secure-enclave-key")
         require ($snippet | str contains $"IdentityFile ($home)/fixtures-public-key") "apply did not write the identity to the SSH snippet"
         require ((^git config --global --get gpg.format | str trim) == "ssh") "apply did not set gpg.format"
         require ((^git config --global --get commit.gpgsign | str trim) == "false") "apply ignored signByDefault"
-        require ((^git config --global --get gpg.ssh.program | str trim | path basename) == "secure-enclave-key-git-sign") "apply did not point Git at the signer"
+        require ((^git config --global --get gpg.ssh.program | str trim) == ($bin | path join "secure-enclave-key-git-sign")) "apply did not point Git at the linked signer"
 
         let again = output $root $sek ["apply" "--config" $config]
         require (not ($again | str contains "Added")) "a second apply changed the SSH config again"
@@ -113,6 +113,9 @@ def check-apply [root: string, package: string] {
         let fresh = output $root $sek ["apply" "--dry-run" "--config" $config]
         require ($fresh | str contains "once it is created") "apply --dry-run failed on an identity that does not exist yet"
         require (not ($fresh | str contains "git config")) "apply planned Git changes without a signingIdentity"
+        if ($package | str starts-with "/nix/store/") {
+            output $root $package ["apply" "--dry-run" "--config" $config] | ignore
+        }
     }
 
     $"{\"identities\": {\"a\": {\"keyFile\": \"k\"}}, \"signingIdentity\": \"a\", \"signbydefault\": true}" | save --force $config

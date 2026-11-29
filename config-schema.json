@@ -18,7 +18,7 @@
       "additionalProperties": { "$ref": "#/$defs/identity" }
     },
     "signingIdentity": {
-      "type": "string",
+      "type": ["string", "null"],
       "description": "Name of the identity in `identities` to use for Git signing. Omit it to leave Git configuration untouched."
     },
     "signByDefault": {

@@ -175,31 +175,44 @@ public enum SSHConfig {
   public static let includeTarget = "config.d/secure-enclave-key"
   public static let includeLine = "Include \(includeTarget)"
 
-  public static func snippet(identityFiles: [String]) -> String {
-    (["# Written by `secure-enclave-key apply`; edit the config file instead.", "Host *"]
-      + identityFiles.map { "  IdentityFile \(quote($0))" }
+  public static func snippet(identityFiles: [String]) throws -> String {
+    try
+      (["# Written by `secure-enclave-key apply`; edit the config file instead.", "Host *"]
+      + identityFiles.map { "  IdentityFile \(try quote($0))" }
       + ["  SecurityKeyProvider \(SystemPath.securityKeyProvider)", ""])
       .joined(separator: "\n")
   }
 
-  /// ssh_config splits arguments on whitespace unless they are double-quoted.
-  static func quote(_ argument: String) -> String {
-    argument.contains(where: \.isWhitespace) ? "\"\(argument)\"" : argument
+  /// Encodes a path as one ssh_config argument: IdentityFile expands `%` tokens, and the
+  /// tokenizer honors quotes, backslashes, whitespace, and `#`.
+  static func quote(_ path: String) throws -> String {
+    guard !path.contains(where: \.isNewline) else {
+      throw SecureEnclaveKeyError("SSH config cannot hold a path with a line break: \(path)")
+    }
+    let escaped = path.replacingOccurrences(of: "%", with: "%%")
+    guard escaped.contains(where: { $0.isWhitespace || "\"'\\#".contains($0) }) else {
+      return escaped
+    }
+    let inner = escaped.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+    return "\"\(inner)\""
   }
 
-  /// Returns `config` with the Include line first, or nil when it already includes the snippet
-  /// for every host. An Include after a `Host` or `Match` line only applies inside that block.
+  /// Returns `config` with the Include appended under `Match all`, or nil when it already includes
+  /// the snippet for every host. Appending keeps the user's own host rules first, and ssh uses
+  /// the first value it finds for most options.
   public static func addingInclude(to config: String) -> String? {
+    var global = true
     for line in config.split(whereSeparator: \.isNewline) {
-      let fields = line.split(whereSeparator: \.isWhitespace)
+      let fields = line.split(whereSeparator: { $0.isWhitespace || $0 == "=" })
       let keyword = fields.first?.lowercased()
       if keyword == "host" || keyword == "match" {
-        break
-      }
-      if fields.count == 2 && keyword == "include" && fields[1] == includeTarget {
+        let arguments = fields.dropFirst().map { $0.lowercased() }
+        global = arguments == (keyword == "host" ? ["*"] : ["all"])
+      } else if global && fields.count == 2 && keyword == "include" && fields[1] == includeTarget {
         return nil
       }
     }
-    return "\(includeLine)\n\n\(config)"
+    let separator = config.isEmpty ? "" : config.hasSuffix("\n") ? "\n" : "\n\n"
+    return "\(config)\(separator)Match all\n  \(includeLine)\n"
   }
 }

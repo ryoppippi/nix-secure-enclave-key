@@ -16,13 +16,8 @@ struct Apply: ParsableCommand {
 
   func run() throws {
     let config = try Config.load(path: config)
-    let signer = Self.siblingExecutable("secure-enclave-key-git-sign")
     let signing = config.signing
-    if signing != nil, signer.hasPrefix("/nix/store/") {
-      throw SecureEnclaveKeyError(
-        "apply would point Git at \(signer), which Nix garbage collection removes; install the package "
-          + "(for example `nix profile install github:x-ryoppippi/secure-enclave-key`) and run apply from there")
-    }
+    let signer = try signing.map { _ in try Self.signer() }
     let identities = config.namedIdentities
 
     for named in identities where named.identity.autoEnsure {
@@ -36,7 +31,7 @@ struct Apply: ParsableCommand {
     }
 
     try applySSH(identityFiles: identities.map(\.paths.keyFile))
-    if let signing {
+    if let signing, let signer {
       try applyGit(signingKey: signing.paths.keyFile, signByDefault: config.signByDefault, signer: signer)
     }
 
@@ -65,7 +60,7 @@ struct Apply: ParsableCommand {
     let directory = Home.expand("~/.ssh")
     let snippetPath = "\(directory)/\(SSHConfig.includeTarget)"
     let configPath = "\(directory)/config"
-    let snippet = SSHConfig.snippet(identityFiles: identityFiles)
+    let snippet = try SSHConfig.snippet(identityFiles: identityFiles)
     let manager = FileManager.default
 
     if (try? String(contentsOfFile: snippetPath, encoding: .utf8)) != snippet {
@@ -82,7 +77,9 @@ struct Apply: ParsableCommand {
 
     if let destination = try? manager.destinationOfSymbolicLink(atPath: configPath) {
       if (try? String(contentsOfFile: configPath, encoding: .utf8)).flatMap(SSHConfig.addingInclude) != nil {
-        print("\(configPath) links to \(destination), so add '\(SSHConfig.includeLine)' at its top yourself.")
+        print(
+          "\(configPath) links to \(destination), so add 'Match all' and '\(SSHConfig.includeLine)' at its end yourself."
+        )
       }
       return
     }
@@ -128,16 +125,27 @@ struct Apply: ParsableCommand {
     }
   }
 
-  /// Resolves `name` next to this command as invoked, without following symlinks, so the path
+  /// Finds the Git signer next to this command as invoked, without following symlinks, so the path
   /// stays valid across upgrades: Homebrew and Nix profiles link versioned files from a stable bin.
-  static func siblingExecutable(_ name: String) -> String {
+  static func signer() throws -> String {
+    let name = "secure-enclave-key-git-sign"
     let invoked = CommandLine.arguments.first ?? ""
-    let path = invoked.contains("/") ? invoked : Command.find(invoked)
-    guard let path else {
-      return name
+    let command = invoked.contains("/") ? invoked : Command.find(invoked)
+    let sibling = command.map { command in
+      let absolute = command.hasPrefix("/") ? command : "\(FileManager.default.currentDirectoryPath)/\(command)"
+      let directory = absolute.split(separator: "/").dropLast().filter { $0 != "." }.joined(separator: "/")
+      return "/\(directory)/\(name)"
     }
-    let absolute = URL(fileURLWithPath: path).standardizedFileURL.path
-    let sibling = "\((absolute as NSString).deletingLastPathComponent)/\(name)"
-    return FileManager.default.isExecutableFile(atPath: sibling) ? sibling : name
+    guard
+      let path = sibling.flatMap({ FileManager.default.isExecutableFile(atPath: $0) ? $0 : nil }) ?? Command.find(name)
+    else {
+      throw SecureEnclaveKeyError("cannot find \(name) next to \(invoked) or on PATH")
+    }
+    if path.hasPrefix("/nix/store/") {
+      throw SecureEnclaveKeyError(
+        "apply would point Git at \(path), which Nix garbage collection removes; install the package "
+          + "(for example `nix profile install github:x-ryoppippi/secure-enclave-key`) and run apply from there")
+    }
+    return path
   }
 }

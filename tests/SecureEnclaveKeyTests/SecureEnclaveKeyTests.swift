@@ -190,18 +190,24 @@ func configRejectsInvalidInput(json: String, message: String) throws {
   #expect(keys(github) == ["autoAdd", "type", "title"])
 }
 
-@Test func sshIncludeGoesFirstOnce() throws {
+@Test func sshIncludeGoesLastOnce() throws {
   let updated = try #require(SSHConfig.addingInclude(to: "Host example\n  User me\n"))
-  #expect(updated.hasPrefix("Include config.d/secure-enclave-key\n"))
+  #expect(updated == "Host example\n  User me\n\nMatch all\n  Include config.d/secure-enclave-key\n")
   #expect(SSHConfig.addingInclude(to: updated) == nil)
+  #expect(SSHConfig.addingInclude(to: "") == "Match all\n  Include config.d/secure-enclave-key\n")
   #expect(SSHConfig.addingInclude(to: "include   config.d/secure-enclave-key\n") == nil)
+  #expect(SSHConfig.addingInclude(to: "Host=*\n  Include config.d/secure-enclave-key\n") == nil)
   #expect(SSHConfig.addingInclude(to: "Host work\n  Include config.d/secure-enclave-key\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "Host=work\n  Include config.d/secure-enclave-key\n") != nil)
+  #expect(SSHConfig.addingInclude(to: "Match host work\n  Include config.d/secure-enclave-key\n") != nil)
 }
 
-@Test func sshSnippetQuotesPathsWithSpaces() {
-  let snippet = SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b"])
+@Test func sshSnippetQuotesPaths() throws {
+  let snippet = try SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b", #"/k/ryo's "x" \ 100%"#])
   #expect(snippet.contains("  IdentityFile ~/.ssh/id_a\n"))
   #expect(snippet.contains("  IdentityFile \"~/My Keys/id_b\"\n"))
+  #expect(snippet.contains(#"  IdentityFile "/k/ryo's \"x\" \\ 100%%""# + "\n"))
+  #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.snippet(identityFiles: ["/k/a\nb"]) }
 }
 
 @Test func configWithoutSigningIdentityLeavesGitAlone() throws {
