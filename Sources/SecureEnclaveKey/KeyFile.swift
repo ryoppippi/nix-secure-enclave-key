@@ -55,11 +55,39 @@ public enum SecurityKeyStub {
       throw SecureEnclaveKeyError("OpenSSH private key must contain exactly one key")
     }
     let publicKey = try reader.string()
-    _ = try reader.string()
+    let secret = try reader.string()
     guard reader.isAtEnd else {
       throw SecureEnclaveKeyError("OpenSSH private key has trailing data")
     }
+    try validateSecret(secret, publicKey: try SecurityKeyPublicKey(blob: publicKey))
     return publicKey
+  }
+
+  /// Rejects stubs that ssh-keygen would refuse, so they never reach native signing.
+  static func validateSecret(_ secret: Data, publicKey: SecurityKeyPublicKey) throws {
+    var reader = SSHReader(secret)
+    let malformed = SecureEnclaveKeyError("OpenSSH private key is not a valid security-key stub")
+    guard try reader.uint32() == reader.uint32(),
+      try reader.text() == SecurityKeyPublicKey.algorithm,
+      try reader.text() == SecurityKeyPublicKey.curve,
+      try reader.string() == publicKey.point,
+      try reader.text() == publicKey.application
+    else {
+      throw malformed
+    }
+    _ = try reader.byte()
+    guard try !reader.string().isEmpty else {
+      throw malformed
+    }
+    _ = try reader.string()
+    _ = try reader.string()
+    var expected: UInt8 = 1
+    while !reader.isAtEnd {
+      guard try reader.byte() == expected else {
+        throw malformed
+      }
+      expected += 1
+    }
   }
 }
 

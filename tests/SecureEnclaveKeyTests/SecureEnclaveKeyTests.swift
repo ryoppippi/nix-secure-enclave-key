@@ -69,7 +69,11 @@ func temporaryDirectory() throws -> URL {
     Data("openssh-key-v1\0".utf8) + Data([0, 0, 0, 10]) + Data("aes256-ctr".utf8)
     + data.dropFirst(15 + 8)
   let truncated = data.prefix(data.count - 20)
-  for variant in [encrypted, truncated] {
+  let secretStart = data.count - 176
+  var mismatchedCheck = data
+  mismatchedCheck[secretStart] ^= 0xff
+  let emptySecret = data.prefix(secretStart - 4) + Data([0, 0, 0, 0])
+  for variant in [encrypted, truncated, mismatchedCheck, emptySecret] {
     let armored =
       "-----BEGIN OPENSSH PRIVATE KEY-----\n\(variant.base64EncodedString())\n-----END OPENSSH PRIVATE KEY-----\n"
     #expect(throws: SecureEnclaveKeyError.self) { try KeyFile.publicKeyBlob(contents: armored) }
