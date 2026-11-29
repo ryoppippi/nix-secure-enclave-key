@@ -1,6 +1,6 @@
 import Foundation
 
-public enum Protection: String, Sendable {
+public enum Protection: String, CaseIterable, Sendable {
   case none
   case bio
 }
