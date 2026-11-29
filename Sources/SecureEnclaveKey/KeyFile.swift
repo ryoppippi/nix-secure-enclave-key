@@ -67,7 +67,7 @@ public enum SecurityKeyStub {
   static func validateSecret(_ secret: Data, publicKey: SecurityKeyPublicKey) throws {
     var reader = SSHReader(secret)
     let malformed = SecureEnclaveKeyError("OpenSSH private key is not a valid security-key stub")
-    guard try reader.uint32() == reader.uint32(),
+    guard secret.count % 8 == 0, try reader.uint32() == reader.uint32(),
       try reader.text() == SecurityKeyPublicKey.algorithm,
       try reader.text() == SecurityKeyPublicKey.curve,
       try reader.string() == publicKey.point,
@@ -80,13 +80,15 @@ public enum SecurityKeyStub {
       throw malformed
     }
     _ = try reader.string()
-    _ = try reader.string()
+    guard try !reader.string().contains(0) else {
+      throw malformed
+    }
     var expected: UInt8 = 1
     while !reader.isAtEnd {
       guard try reader.byte() == expected else {
         throw malformed
       }
-      expected += 1
+      expected &+= 1
     }
   }
 }

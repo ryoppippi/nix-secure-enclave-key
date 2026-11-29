@@ -57,6 +57,9 @@ public struct SecurityKeyPublicKey: Equatable, Sendable {
     guard point.count == 65, point.first == 0x04 else {
       throw SecureEnclaveKeyError("Secure Enclave public key is not an uncompressed P-256 point")
     }
+    guard !application.utf8.contains(0) else {
+      throw SecureEnclaveKeyError("security-key application must not contain NUL")
+    }
     self.point = point
     self.application = application
   }
