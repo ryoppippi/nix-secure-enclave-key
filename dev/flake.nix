@@ -99,14 +99,16 @@
               nixfmt.enable = true;
               deadnix.enable = true;
               statix.enable = true;
-              shellcheck.enable = true;
               typos = {
                 enable = true;
                 configFile = "${./../typos.toml}";
               };
             };
             settings.formatter = {
-              shellcheck.excludes = [ ".envrc" ];
+              nufmt = {
+                command = pkgs.lib.getExe pkgs.nufmt;
+                includes = [ "*.nu" ];
+              };
               actionlint = {
                 command = pkgs.lib.getExe pkgs.actionlint;
                 includes = [
@@ -128,7 +130,7 @@
           };
 
           checks.packaged-e2e = pkgs.runCommand "nix-secure-enclave-key-packaged-e2e" { } ''
-            ${pkgs.bash}/bin/bash ${./../tests/e2e.sh} ${./..} ${package}/bin/nix-secure-enclave-key
+            ${pkgs.lib.getExe pkgs.nushell} ${./../tests/e2e.nu} ${./..} --package ${package}/bin/nix-secure-enclave-key
             touch "$out"
           '';
 
@@ -210,7 +212,6 @@
               config.treefmt.build.wrapper
               pkgs.just
               pkgs.nixd
-              pkgs.shellcheck
               pkgs.typos
             ]
             ++ config.pre-commit.settings.enabledPackages;
