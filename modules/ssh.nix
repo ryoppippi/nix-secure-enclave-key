@@ -1,24 +1,41 @@
 { lib }:
+let
+  # Read by ssh_config as syntax rather than as part of a literal path: quotes and backslashes as
+  # escaping, `%` and `${` as tokens, line breaks as the end of the directive. They are rejected,
+  # not escaped, so a value written for ssh's own syntax does not silently name another file.
+  # Mirrors SSHConfig in the CLI.
+  unrepresentable = [
+    "\""
+    "'"
+    "\\"
+    "%"
+    "\${"
+    "\n"
+    "\r"
+  ];
+in
 {
-  # Mirrors SSHConfig.quote in the CLI, so both write the same IdentityFile lines.
+  # Drops empty and `.` segments, so `~/.ssh/./id` and `~/.ssh//id` compare equal to `~/.ssh/id`.
+  normalize-path =
+    path:
+    (if lib.hasPrefix "/" path then "/" else "")
+    + lib.concatStringsSep "/" (
+      lib.filter (segment: segment != "" && segment != ".") (lib.splitString "/" path)
+    );
+
+  representable-identity-file = path: !(lib.any (text: lib.hasInfix text path) unrepresentable);
+
+  # Quotes a representable literal path when it holds whitespace or `#`.
   quote-identity-file =
     path:
-    let
-      escaped = lib.replaceStrings [ "%" ] [ "%%" ] path;
-      special = [
+    if
+      lib.any (text: lib.hasInfix text path) [
         " "
         "\t"
-        "\""
-        "'"
-        "\\"
         "#"
-      ];
-    in
-    if lib.any (character: lib.hasInfix character escaped) special then
-      "\"${lib.replaceStrings [ "\\" "\"" ] [ "\\\\" "\\\"" ] escaped}\""
+      ]
+    then
+      "\"${path}\""
     else
-      escaped;
-
-  # ssh expands ${...} in IdentityFile even inside quotes, and a line break ends the directive.
-  representable-identity-file = path: !(lib.hasInfix "\n" path || lib.hasInfix "\${" path);
+      path;
 }

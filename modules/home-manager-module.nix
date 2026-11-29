@@ -82,10 +82,10 @@ in
       }
       {
         assertion = lib.all (identity: ssh.representable-identity-file identity.keyFile) identities;
-        message = "programs.secure-enclave-key.identities.*.keyFile must not contain a line break or \${...}, which SSH config cannot hold.";
+        message = "programs.secure-enclave-key.identities.*.keyFile is a literal path and must not contain quotes, a backslash, %, \${ or a line break, which SSH config reads as syntax.";
       }
       {
-        assertion = lib.allUnique (map (identity: identity.resolvedKeyFile) identities);
+        assertion = lib.allUnique (map (identity: ssh.normalize-path identity.resolvedKeyFile) identities);
         message = "programs.secure-enclave-key.identities must each use their own keyFile.";
       }
     ];

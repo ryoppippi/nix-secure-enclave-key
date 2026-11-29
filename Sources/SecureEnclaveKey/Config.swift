@@ -228,21 +228,22 @@ public enum SSHConfig {
       .joined(separator: "\n")
   }
 
-  /// Encodes a path as one ssh_config argument: IdentityFile expands `%` tokens and `${...}`, and the
-  /// tokenizer honors quotes, backslashes, whitespace, and `#`.
+  /// Characters ssh_config would read as syntax rather than as part of a literal path: quotes and
+  /// backslashes as escaping, `%` and `${` as tokens, and a line break as the end of the directive.
+  /// Rejecting them, instead of escaping them, keeps a value written for ssh's own syntax from
+  /// silently turning into a different file name.
+  static let unrepresentable = ["\"", "'", "\\", "%", "${"]
+
+  /// Encodes a literal path as one ssh_config argument, quoting it when it holds whitespace or `#`.
   static func quote(_ path: String) throws -> String {
     guard !path.contains(where: \.isNewline) else {
-      throw SecureEnclaveKeyError("SSH config cannot hold a path with a line break: \(path)")
+      throw SecureEnclaveKeyError("\(path.debugDescription) contains a line break, which ends an SSH config directive")
     }
-    guard !path.contains("${") else {
-      throw SecureEnclaveKeyError("SSH expands ${...} in IdentityFile, so it cannot hold \(path)")
+    if let found = unrepresentable.first(where: path.contains) {
+      throw SecureEnclaveKeyError(
+        "\(path) contains \(found.debugDescription), which SSH config reads as syntax; keyFile is a literal path")
     }
-    let escaped = path.replacingOccurrences(of: "%", with: "%%")
-    guard escaped.contains(where: { $0.isWhitespace || "\"'\\#".contains($0) }) else {
-      return escaped
-    }
-    let inner = escaped.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-    return "\"\(inner)\""
+    return path.contains(where: { $0.isWhitespace || $0 == "#" }) ? "\"\(path)\"" : path
   }
 
   /// Returns `config` with the Include appended under `Match all`, or nil when it already includes

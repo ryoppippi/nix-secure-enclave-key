@@ -189,8 +189,8 @@ Host *
   IdentityFile ~/.ssh/id_ed25519
 ```
 
-Keys loaded into ssh-agent are still offered, unless a host sets
-`IdentitiesOnly yes`.
+Keys loaded into ssh-agent are still offered. With `IdentitiesOnly yes`, a host
+offers only agent keys whose file is listed in `IdentityFile`.
 
 ## SSH login
 

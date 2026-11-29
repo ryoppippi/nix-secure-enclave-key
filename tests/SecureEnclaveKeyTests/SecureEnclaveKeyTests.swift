@@ -203,11 +203,13 @@ func configRejectsInvalidInput(json: String, message: String) throws {
 }
 
 @Test func sshSnippetQuotesPaths() throws {
-  let snippet = try SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b", #"/k/ryo's "x" \ 100%"#])
+  let snippet = try SSHConfig.snippet(identityFiles: ["~/.ssh/id_a", "~/My Keys/id_b", "/k/#1"])
   #expect(snippet.contains("  IdentityFile ~/.ssh/id_a\n"))
   #expect(snippet.contains("  IdentityFile \"~/My Keys/id_b\"\n"))
-  #expect(snippet.contains(#"  IdentityFile "/k/ryo's \"x\" \\ 100%%""# + "\n"))
-  #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.snippet(identityFiles: ["/k/a\nb"]) }
+  #expect(snippet.contains("  IdentityFile \"/k/#1\"\n"))
+  for path in ["/k/a\nb", "/k/a\r", #"/k/"a""#, "/k/ryo's", #"/k/a\ b"#, "/k/id_%n", "/k/${HOME}"] {
+    #expect(throws: SecureEnclaveKeyError.self) { try SSHConfig.snippet(identityFiles: [path]) }
+  }
 }
 
 @Test func configWithoutSigningIdentityLeavesGitAlone() throws {

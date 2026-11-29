@@ -35,8 +35,8 @@
       "properties": {
         "keyFile": {
           "type": "string",
-          "pattern": "^[/~]",
-          "description": "Absolute or `~`-prefixed path to the non-secret SSH stub; the public key is stored at `<keyFile>.pub`. Each identity needs its own."
+          "pattern": "^[/~][^\"'\\\\%\\n\\r]*$",
+          "description": "Absolute or `~`-prefixed literal path to the non-secret SSH stub; the public key is stored at `<keyFile>.pub`. Each identity needs its own. Quotes, backslashes, `%`, `${` and line breaks are rejected, because SSH config reads them as syntax."
         },
         "label": {
           "type": "string",
