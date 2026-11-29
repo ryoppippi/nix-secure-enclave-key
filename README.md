@@ -62,6 +62,32 @@ runtime dependency, and this project never reuses or deletes its identities.
 This is a Darwin-only Nix package. Linux and other platforms are unsupported;
 the project does not generate fallback SSH keys outside the Secure Enclave.
 
+## With Homebrew
+
+The CLI is a standalone macOS binary that depends only on the system, so it
+also works without Nix:
+
+```text
+brew install x-ryoppippi/tap/nix-secure-enclave-key
+nix-secure-enclave-key setup
+```
+
+Without the Nix modules, configure SSH and Git yourself:
+
+```sshconfig
+# ~/.ssh/config
+Host *
+  SecurityKeyProvider /usr/lib/ssh-keychain.dylib
+  IdentityFile ~/.ssh/id_enclave_key
+```
+
+```text
+git config --global gpg.format ssh
+git config --global user.signingkey ~/.ssh/id_enclave_key
+git config --global gpg.ssh.program "$(brew --prefix)/bin/nix-secure-enclave-key-git-sign"
+git config --global commit.gpgsign true
+```
+
 ## Without nix-darwin
 
 Install the package with Nix, then perform the first identity creation as the
