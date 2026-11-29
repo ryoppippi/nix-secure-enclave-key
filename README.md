@@ -388,7 +388,9 @@ Use a named attribute set for Secure Enclave identities. This is also the
 required form when only one identity is configured. When Git signing and SSH
 login should use different identities, add another attribute. Attribute names
 are arbitrary. If `label` is omitted, the module derives it as
-`<attribute-name>-secure-enclave-key`.
+`<attribute-name>-nix-secure-enclave-key`, the name used before the rename.
+`signingIdentity` is optional: without it, the module leaves Git alone and uses
+the identities for SSH only.
 The former top-level `keyFile`, `label`, `protection`, `autoEnsure`, and
 `github` options are not accepted; move them under a named identity and set
 `signingIdentity` explicitly.

@@ -71,11 +71,7 @@ in
         message = "programs.secure-enclave-key.identities must contain at least one identity.";
       }
       {
-        assertion = cfg.signingIdentity != null;
-        message = "programs.secure-enclave-key.signingIdentity must be set.";
-      }
-      {
-        assertion = signing-identity != null;
+        assertion = cfg.signingIdentity == null || signing-identity != null;
         message = "programs.secure-enclave-key.signingIdentity must name one of the configured identities.";
       }
     ];
@@ -91,7 +87,7 @@ in
       };
     };
 
-    programs.git = {
+    programs.git = lib.mkIf (signing-identity != null) {
       enable = lib.mkDefault true;
       signing = {
         key = signing-key-file;
