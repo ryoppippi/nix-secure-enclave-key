@@ -41,8 +41,11 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+      - name: Install just
+        run: nix profile install --inputs-from . nixpkgs#just
       - name: Check whitespace
-        run: git diff --check HEAD^ HEAD
+        run: just whitespace
 
   test:
     name: Run Swift tests
