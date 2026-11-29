@@ -6,6 +6,8 @@
 let
   inherit (swiftPackages) stdenv swift;
 in
+assert lib.assertMsg (lib.versionAtLeast swift.version "6")
+  "nix-secure-enclave-key needs Swift 6 or newer; this nixpkgs ships Swift ${swift.version}.";
 stdenv.mkDerivation {
   pname = "nix-secure-enclave-key";
   version = "0.1.0";

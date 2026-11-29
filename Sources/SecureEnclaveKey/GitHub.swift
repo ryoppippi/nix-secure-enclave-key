@@ -13,12 +13,6 @@ public enum GitHubKeyType: String, Sendable {
   }
 }
 
-public enum GitHubRegistration: Equatable, Sendable {
-  case added
-  case skipped
-  case prompted
-}
-
 public enum GitHubTitle {
   public static let defaultPrefix = "nix-secure-enclave-key"
 
@@ -102,21 +96,20 @@ public enum GitHub {
     publicKey: OpenSSHPublicKeyLine,
     type: GitHubKeyType,
     title: String
-  ) -> GitHubRegistration {
+  ) {
     guard let gh = Command.find("gh"), let keys = registeredKeys(gh: gh, type: type) else {
       print(registrationPrompt(publicFile: publicFile, type: type, title: title))
-      return .prompted
+      return
     }
     if keys.contains(where: { matches($0, publicKey) }) {
       print("GitHub already has this \(type.rawValue) key; skipped.")
-      return .skipped
+      return
     }
     let added = try? Command.run(gh, ["ssh-key", "add", publicFile, "--type", type.rawValue, "--title", title])
     guard added?.exitCode == 0 else {
       print(registrationPrompt(publicFile: publicFile, type: type, title: title))
-      return .prompted
+      return
     }
     print("Registered the public key as a GitHub \(type.rawValue) key.")
-    return .added
   }
 }

@@ -178,7 +178,7 @@ func runGitHubAdd(_ arguments: ParsedArguments) throws {
     if arguments.flags.contains("prompt-only") {
       print(GitHub.registrationPrompt(publicFile: paths.publicFile, type: type, title: title))
     } else {
-      _ = GitHub.register(publicFile: paths.publicFile, publicKey: publicKey, type: type, title: title)
+      GitHub.register(publicFile: paths.publicFile, publicKey: publicKey, type: type, title: title)
     }
   }
 }
