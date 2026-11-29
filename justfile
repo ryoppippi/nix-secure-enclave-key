@@ -42,12 +42,12 @@ e2e-secure-enclave:
 cache-push:
     nix build .#default --no-link --print-out-paths | nix run --inputs-from . nixpkgs#cachix -- push ryoppippi
 
-# Build universal macOS binaries into a release archive under dist/.
+# Build arm64 macOS binaries into a release archive under dist/.
 dist tag:
-    swift build -c release --arch arm64 --arch x86_64
+    swift build -c release --arch arm64
     mkdir -p dist
-    tar -czf "dist/nix-secure-enclave-key-{{tag}}-macos-universal.tar.gz" -C "$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)" nix-secure-enclave-key nix-secure-enclave-key-git-sign
+    tar -czf "dist/nix-secure-enclave-key-{{tag}}-macos-arm64.tar.gz" -C "$(swift build -c release --arch arm64 --show-bin-path)" nix-secure-enclave-key nix-secure-enclave-key-git-sign
 
 # Print the Homebrew formula for the release archive built by `dist`.
 homebrew-formula tag:
-    @sed -e "s/@VERSION@/{{trim_start_match(tag, 'v')}}/g" -e "s/@SHA256@/$(shasum -a 256 'dist/nix-secure-enclave-key-{{tag}}-macos-universal.tar.gz' | cut -d ' ' -f 1)/g" packaging/homebrew/nix-secure-enclave-key.rb
+    @sed -e "s/@VERSION@/{{trim_start_match(tag, 'v')}}/g" -e "s/@SHA256@/$(shasum -a 256 'dist/nix-secure-enclave-key-{{tag}}-macos-arm64.tar.gz' | cut -d ' ' -f 1)/g" packaging/homebrew/nix-secure-enclave-key.rb

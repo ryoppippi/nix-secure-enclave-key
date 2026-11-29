@@ -1,10 +1,11 @@
 class NixSecureEnclaveKey < Formula
   desc "Secure Enclave-backed SSH and Git signing helper for macOS"
   homepage "https://github.com/x-ryoppippi/nix-secure-enclave-key"
-  url "https://github.com/x-ryoppippi/nix-secure-enclave-key/releases/download/v@VERSION@/nix-secure-enclave-key-v@VERSION@-macos-universal.tar.gz"
+  url "https://github.com/x-ryoppippi/nix-secure-enclave-key/releases/download/v@VERSION@/nix-secure-enclave-key-v@VERSION@-macos-arm64.tar.gz"
   sha256 "@SHA256@"
   license "MIT"
 
+  depends_on arch: :arm64
   depends_on macos: :sonoma
 
   def install

@@ -70,10 +70,10 @@ jobs:
       - uses: ./.github/actions/setup-nix
       - name: Install just
         run: nix profile install --inputs-from . nixpkgs#just
-      - name: Build universal binaries
+      - name: Build arm64 binaries
         run: just dist "$TAG"
       - name: Attach the archive to the release
-        run: gh release upload "$TAG" "dist/nix-secure-enclave-key-$TAG-macos-universal.tar.gz"
+        run: gh release upload "$TAG" "dist/nix-secure-enclave-key-$TAG-macos-arm64.tar.gz"
         env:
           GH_TOKEN: ${{ github.token }}
       - id: app-token
