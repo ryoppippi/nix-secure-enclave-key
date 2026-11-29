@@ -112,7 +112,7 @@ in
       }
       {
         assertion = lib.all (identity: ssh.representable-identity-file identity.keyFile) identities;
-        message = "programs.secure-enclave-key.identities.*.keyFile is a literal path and must not contain quotes, a backslash, %, \${ or a line break, which SSH config reads as syntax.";
+        message = "programs.secure-enclave-key.identities.*.keyFile must be an absolute or ~-prefixed literal path without quotes, a backslash, %, \${ or a line break, which SSH config reads as syntax.";
       }
       {
         assertion = lib.allUnique (map (identity: ssh.normalize-path identity.resolvedKeyFile) identities);
