@@ -7,7 +7,7 @@
 
 let
   cfg = config.programs.nix-secure-enclave-key;
-  package = pkgs.callPackage ../package.nix { };
+  inherit (cfg) package;
   primaryUser = config.system.primaryUser;
   primaryUserHome = lib.optionalString (primaryUser != null) config.system.primaryUserHome;
   resolve-key-file =

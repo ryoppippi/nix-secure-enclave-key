@@ -7,7 +7,7 @@
 
 let
   cfg = config.programs.nix-secure-enclave-key;
-  package = pkgs.callPackage ../package.nix { };
+  inherit (cfg) package;
   security-key-provider = "/usr/lib/ssh-keychain.dylib";
   resolve-key-file =
     keyFile:
