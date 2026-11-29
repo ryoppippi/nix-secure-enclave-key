@@ -23,7 +23,11 @@ in
       lib.filter (segment: segment != "" && segment != ".") (lib.splitString "/" path)
     );
 
-  representable-identity-file = path: !(lib.any (text: lib.hasInfix text path) unrepresentable);
+  # Relative paths are rejected as the CLI does: ssh would resolve them against its working directory.
+  representable-identity-file =
+    path:
+    (lib.hasPrefix "/" path || lib.hasPrefix "~" path)
+    && !(lib.any (text: lib.hasInfix text path) unrepresentable);
 
   # Quotes a representable literal path when it holds whitespace or `#`.
   quote-identity-file =

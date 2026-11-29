@@ -184,7 +184,11 @@ and the SSH configuration quotes it when it contains spaces or `#`. It may
 therefore not contain quotes, backslashes, `%`, `${` or line breaks, which SSH
 config would read as syntax. A value that relied on ssh expanding it, such as
 `~/.ssh/id_%n` or `${HOME}/.ssh/id`, is rejected; write the path itself
-instead, and use a host-specific `IdentityFile` block for per-host keys.
+instead.
+
+Every identity is offered to every host. For a key that should reach only one
+host, leave it out of the identities and give that host its own `IdentityFile`
+block; the identities are still offered to that host as well.
 
 ### Default SSH keys
 
