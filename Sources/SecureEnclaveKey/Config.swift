@@ -187,13 +187,19 @@ public enum SSHConfig {
     argument.contains(where: \.isWhitespace) ? "\"\(argument)\"" : argument
   }
 
-  /// Returns `config` with the Include line first, or nil when it already includes the snippet.
-  /// The line goes first because an Include after a `Host` line would only apply inside that block.
+  /// Returns `config` with the Include line first, or nil when it already includes the snippet
+  /// for every host. An Include after a `Host` or `Match` line only applies inside that block.
   public static func addingInclude(to config: String) -> String? {
-    let present = config.split(whereSeparator: \.isNewline).contains { line in
+    for line in config.split(whereSeparator: \.isNewline) {
       let fields = line.split(whereSeparator: \.isWhitespace)
-      return fields.count == 2 && fields[0].lowercased() == "include" && fields[1] == includeTarget
+      let keyword = fields.first?.lowercased()
+      if keyword == "host" || keyword == "match" {
+        break
+      }
+      if fields.count == 2 && keyword == "include" && fields[1] == includeTarget {
+        return nil
+      }
     }
-    return present ? nil : "\(includeLine)\n\n\(config)"
+    return "\(includeLine)\n\n\(config)"
   }
 }
