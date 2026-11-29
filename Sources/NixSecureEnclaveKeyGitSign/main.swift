@@ -30,7 +30,7 @@ struct SignRequest {
       default: files.append(argument)
       }
     }
-    guard mode == "sign", namespace != nil, keyFile != nil else {
+    guard mode == "sign", namespace?.isEmpty == false, keyFile != nil else {
       return nil
     }
   }

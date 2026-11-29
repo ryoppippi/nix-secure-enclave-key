@@ -25,7 +25,8 @@ require() {
 }
 
 expected_public_key=$(<"$fixture.pub")
-require "$(run pub --key-file "$fixture")" "$expected_public_key" "pub did not print the fixture public key"
+public_key=$(run pub --key-file "$fixture")
+require "$public_key" "$expected_public_key" "pub did not print the fixture public key"
 
 prompt=$(run github add --type both --prompt-only --key-file "$fixture")
 require "$prompt" "gh ssh-key add" "GitHub prompt is missing the registration command"
@@ -44,14 +45,15 @@ if [[ $prompt == *"--title 'nix-secure-enclave-key'"* ]]; then
   exit 1
 fi
 
-require "$(run github add --type signing --prompt-only --title custom-title --key-file "$fixture")" \
-  "--title 'custom-title'" "GitHub prompt does not preserve an explicit title"
+explicit=$(run github add --type signing --prompt-only --title custom-title --key-file "$fixture")
+require "$explicit" "--title 'custom-title'" "GitHub prompt does not preserve an explicit title"
 
 prefixed=$(run github add --type signing --prompt-only --title-prefix git-signing --key-file "$fixture")
 require "$prefixed" "git-signing-" "GitHub prompt does not include the title prefix"
 require "$prefixed" "-nix-secure-enclave-key'" "GitHub prompt does not include the package title suffix"
 
-require "$(run doctor --key-file "$fixture")" "SecurityKeyProvider" "doctor did not inspect the SSH provider"
+doctor=$(run doctor --key-file "$fixture")
+require "$doctor" "SecurityKeyProvider" "doctor did not inspect the SSH provider"
 
 if run setup --protection fingerprint >/dev/null 2>&1; then
   echo "FAIL: setup accepted an invalid protection mode" >&2

@@ -40,7 +40,12 @@ public struct KeyPaths: Sendable {
       withIntermediateDirectories: true
     )
     try write(SecurityKeyStub.encode(publicKey), to: keyFile, permissions: 0o600)
-    try write(publicKey.line + "\n", to: publicFile, permissions: 0o644)
+    do {
+      try write(publicKey.line + "\n", to: publicFile, permissions: 0o644)
+    } catch {
+      try? manager.removeItem(atPath: keyFile)
+      throw error
+    }
   }
 
   private func write(_ contents: String, to path: String, permissions: Int) throws {

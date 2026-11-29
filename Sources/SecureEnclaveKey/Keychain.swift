@@ -39,7 +39,7 @@ public enum EnclaveKeychain {
   }
 
   public static func identity(matching publicKey: SecurityKeyPublicKey) throws -> EnclaveIdentity? {
-    try identities().first { $0.publicKey.point == publicKey.point }
+    try identities().first { $0.publicKey == publicKey }
   }
 
   private static func entries() throws -> [(label: String, identity: SecIdentity)] {

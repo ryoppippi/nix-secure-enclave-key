@@ -99,6 +99,12 @@ public enum KeyFile {
     if let blob = try SecurityKeyStub.publicKeyBlob(contents) {
       return blob
     }
-    return try OpenSSHPublicKeyLine(parsing: contents).blob
+    let line = try OpenSSHPublicKeyLine(parsing: contents)
+    let blob = try line.blob
+    var reader = SSHReader(blob)
+    guard try reader.text() == line.algorithm else {
+      throw SecureEnclaveKeyError("public key algorithm does not match its key body")
+    }
+    return blob
   }
 }

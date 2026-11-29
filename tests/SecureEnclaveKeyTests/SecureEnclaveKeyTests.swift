@@ -52,6 +52,9 @@ func temporaryDirectory() throws -> URL {
   let stub = SecurityKeyStub.encode(publicKey)
   #expect(try KeyFile.publicKeyBlob(contents: stub) == publicKey.blob)
   #expect(try KeyFile.publicKeyBlob(contents: publicKey.line) == publicKey.blob)
+  #expect(throws: SecureEnclaveKeyError.self) {
+    try KeyFile.publicKeyBlob(contents: "ssh-ed25519 \(publicKey.blob.base64EncodedString())")
+  }
 
   let directory = try temporaryDirectory()
   let file = directory.appendingPathComponent("stub")
