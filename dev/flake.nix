@@ -1,13 +1,18 @@
 {
   description = "Development checks for secure-enclave-key";
 
+  nixConfig = {
+    extra-substituters = [ "https://ryoppippi.cachix.org" ];
+    extra-trusted-public-keys = [
+      "ryoppippi.cachix.org-1:b2LbtWNvJeL/qb1B6TYOMK+apaCps4SCbzlPRfSQIms="
+    ];
+  };
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
     flake-parts.url = "github:hercules-ci/flake-parts";
-    git-hooks = {
-      url = "github:cachix/git-hooks.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    # No nixpkgs follows: on its own nixpkgs, hk matches the build on ryoppippi.cachix.org instead of compiling locally.
+    repo-hooks.url = "github:x-ryoppippi/repo-hooks.nix";
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -28,7 +33,7 @@
     flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         inputs.treefmt-nix.flakeModule
-        inputs.git-hooks.flakeModule
+        inputs.repo-hooks.flakeModules.default
       ];
 
       systems = [
@@ -44,6 +49,14 @@
         }:
         let
           package = inputs'.root.packages.default;
+          treefmt = pkgs.lib.getExe config.treefmt.build.wrapper;
+          renovate-config-validator = {
+            glob = [
+              "**/renovate.json"
+              "**/renovate.json5"
+            ];
+            check = "${pkgs.lib.getExe' pkgs.renovate "renovate-config-validator"} --strict";
+          };
           darwin-system = inputs.nix-darwin.lib.darwinSystem {
             system = "aarch64-darwin";
             modules = [
@@ -248,51 +261,40 @@
                 touch "$out"
               '';
 
-          pre-commit = {
+          repo-hooks = {
             check.enable = false;
-            settings = {
-              src = ./..;
-              package = pkgs.prek;
-              hooks = {
+            settings.hooks = {
+              pre-commit = {
+                fix = true;
+                stash = "git";
+                steps = {
+                  inherit renovate-config-validator;
+                  treefmt = {
+                    glob = "**/*";
+                    check = "${treefmt} --fail-on-change --no-cache {{files}}";
+                    fix = "${treefmt} {{files}}";
+                  };
+                };
+              };
+              pre-push.steps = {
+                inherit renovate-config-validator;
                 treefmt = {
-                  enable = true;
-                  name = "treefmt";
-                  entry = "${pkgs.lib.getExe config.treefmt.build.wrapper} --no-cache";
-                  files = ".*";
-                  pass_filenames = true;
-                  stages = [ "pre-commit" ];
-                };
-                treefmt-check = {
-                  enable = true;
-                  name = "treefmt";
-                  entry = "${pkgs.lib.getExe config.treefmt.build.wrapper} --fail-on-change";
-                  files = ".*";
-                  pass_filenames = false;
-                  stages = [ "pre-push" ];
-                };
-                renovate-config-validator = {
-                  enable = true;
-                  entry = "${pkgs.lib.getExe' pkgs.renovate "renovate-config-validator"} --strict";
-                  files = "renovate\\.json5?$";
-                  pass_filenames = false;
-                  stages = [
-                    "pre-commit"
-                    "pre-push"
-                  ];
+                  glob = "**/*";
+                  check = "${treefmt} --fail-on-change";
                 };
               };
             };
           };
 
           devShells.default = pkgs.mkShellNoCC {
-            inherit (config.pre-commit) shellHook;
+            inherit (config.repo-hooks) shellHook;
             packages = [
+              config.repo-hooks.runner
               config.treefmt.build.wrapper
               pkgs.just
               pkgs.nixd
               pkgs.typos
-            ]
-            ++ config.pre-commit.settings.enabledPackages;
+            ];
           };
         };
     };
