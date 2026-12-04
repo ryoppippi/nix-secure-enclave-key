@@ -89,12 +89,21 @@ CryptoTokenKit and Apple's SSH provider directly. Secretive remains an
 inspiration, not a runtime dependency, and this project never reuses or
 deletes its identities.
 
-## GitHub Sponsors
+## Sponsors
 
 <p align="center">
     <a href="https://github.com/sponsors/ryoppippi">
-        <img src="https://sponsors.ryoppippi.com/sponsors.png" alt="Sponsors">
+        <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/x-ryoppippi/.github/main/sponsors/sponsors.dark.svg">
+            <img src="https://raw.githubusercontent.com/x-ryoppippi/.github/main/sponsors/sponsors.svg" alt="Sponsors">
+        </picture>
     </a>
+</p>
+
+<p align="center">
+    <a href="https://coderabbit.link/ryoppippi">CodeRabbit</a> ·
+    <a href="https://blacksmith.sh">Blacksmith</a> ·
+    <a href="https://github.com/sponsors/ryoppippi">Sponsor ryoppippi</a>
 </p>
 
 ## References
