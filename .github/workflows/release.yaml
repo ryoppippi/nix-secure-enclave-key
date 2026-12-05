@@ -15,7 +15,7 @@ concurrency: tagpr
 jobs:
   tagpr:
     if: github.event_name != 'pull_request' || startsWith(github.head_ref, 'tagpr-from-')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 15
     permissions:
       contents: write
@@ -36,7 +36,7 @@ jobs:
   release:
     needs: tagpr
     if: needs.tagpr.outputs.tag != ''
-    runs-on: ubuntu-latest
+    runs-on: blacksmith-32vcpu-ubuntu-2404
     timeout-minutes: 15
     permissions:
       actions: read
@@ -56,7 +56,7 @@ jobs:
   homebrew:
     needs: [tagpr, release]
     if: needs.tagpr.outputs.tag != ''
-    runs-on: blacksmith-12vcpu-macos-latest
+    runs-on: blacksmith-12vcpu-macos-26
     timeout-minutes: 20
     permissions:
       contents: write
