@@ -12,7 +12,7 @@ assert lib.assertMsg (lib.versionAtLeast swift.version "6")
   "secure-enclave-key needs Swift 6 or newer; this nixpkgs ships Swift ${swift.version}.";
 stdenv.mkDerivation {
   pname = "secure-enclave-key";
-  version = "0.4.0";
+  version = "0.4.1";
 
   src = lib.fileset.toSource {
     root = ./.;
